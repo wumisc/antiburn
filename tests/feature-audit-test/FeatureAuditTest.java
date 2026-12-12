@@ -1795,6 +1795,28 @@ public class FeatureAuditTest {
                             && dark122.contains("\"setForceDark\""),
                     "T-122-A5 两档手段就位：AppCompat 默认夜间模式 + WebView 算法变暗", "");
         }
+        // ---------- T-123 v3.5.10 自换代码 0 成功率修复 ----------
+        System.out.println("== T-123 自换代码修复 ==");
+        {
+            String sr123 = read(dir.resolve("SelfReload.java"));
+            check(sr123.contains("private static Class<?> resolveEntry(ClassLoader cl)")
+                            && sr123.contains("Class<?> c = cl.loadClass(ENTRY);")
+                            && sr123.contains("return Class.forName(ENTRY, true, cl);"),
+                    "T-123-A1 入口显式 loadClass 定向加载（否决 Class.forName 的 native 快路径）", "");
+            check(countLiteral(sr123, "resolveEntry(child)") == 2
+                            && !sr123.contains("entry = Class.forName(ENTRY, true, child)"),
+                    "T-123-A2 两处预检（原 APK / 缓存副本）都走 resolveEntry，旧写法清零", "");
+            check(sr123.contains("String viaProvider = stageFromProvider(ctx);")
+                            && sr123.contains("return stageFromSourceDir(ctx);")
+                            && sr123.contains("getApplicationInfo(MODULE_PKG, 0)"),
+                    "T-123-A3 provider 失败退回 sourceDir 直读（Unknown authority 兜底）", "");
+            check(sr123.contains("LOADER_CALLS.incrementAndGet();")
+                            && sr123.contains("+ \" ldc=\" + LOADER_CALLS.get()"),
+                    "T-123-A4 SelfDexLoader 命中计数进失败日志（ldc=0 即又被 native 绕过）", "");
+            check(sr123.contains("out.setWritable(false, false);")
+                            && sr123.contains("private static String writeStaged(Context ctx, InputStream in)"),
+                    "T-123-A5 缓存副本写完立刻转只读（Android 14+ 拒载可写 dex）", "");
+        }
         check(hook292.contains("private static boolean isOwnOverlay(View v)")
                         && hook292.contains("ball.setTag(BALL_TAG);")
                         && hook292.contains("ball.bringToFront();"),
@@ -2041,9 +2063,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 197
-                    && "3.5.9".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 197 / 3.5.9（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 198
+                    && "3.5.10".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 198 / 3.5.10（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -2119,8 +2141,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 197
-                    && "3.5.9".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 198
+                    && "3.5.10".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2158,9 +2180,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 197
-                    && "3.5.9".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 197 / 3.5.9（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 198
+                    && "3.5.10".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 198 / 3.5.10（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -2201,9 +2223,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 197
-                    && "3.5.9".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 197 / 3.5.9（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 198
+                    && "3.5.10".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 198 / 3.5.10（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2278,8 +2300,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 197
-                    && "3.5.9".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 198
+                    && "3.5.10".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2323,9 +2345,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 197
-                    && "3.5.9".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 197 / 3.5.9（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 198
+                    && "3.5.10".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 198 / 3.5.10（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2592,7 +2614,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 197 && "3.5.9".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 198 && "3.5.10".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3962,9 +3984,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 197
-                    && "3.5.9".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 197 / 3.5.9", "");
+                    && Integer.parseInt(cm313.group(1)) == 198
+                    && "3.5.10".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 198 / 3.5.10", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");
@@ -5355,7 +5377,10 @@ public class FeatureAuditTest {
                             && sr.contains("c = findClass(name);")
                             && countLiteral(sr, "new SelfDexLoader(") == 2,
                     "T-93-A1b 模块类定向先子后父，两处构造都走 SelfDexLoader（否决双亲委派死锁）", "");
-            check(sr.contains("Class.forName(ENTRY, true, child)"),
+            // v3.5.10：预检改走 resolveEntry（内部 loadClass 定向加载）——
+            // Class.forName 的 native 快路径会绕过 SelfDexLoader，真机 0 成功率。
+            check(sr.contains("entry = resolveEntry(child)") && countLiteral(sr, "resolveEntry(child)") == 2
+                            && sr.contains("c = cl.loadClass(ENTRY);"),
                     "T-93-A2 先预检能载入 SelfEntry，再动旧代（避免退役后装不上）", "");
             check(sr.contains("stageApk(ctx)") && sr.contains("METHOD_GET_APK")
                             && sr.contains("ParcelFileDescriptor"),
@@ -5363,7 +5388,7 @@ public class FeatureAuditTest {
             String reload = slice(sr, "private static void reload(", "private static String dexDir(");
             check(reload.indexOf("XposedBridge.unhookAll()") > 0
                             && reload.indexOf("HotReloadGuard.shutdown()") > reload.indexOf("XposedBridge.unhookAll()")
-                            && reload.indexOf("install\", XposedModule.class") > reload.indexOf("Class.forName("),
+                            && reload.indexOf("install\", XposedModule.class") > reload.indexOf("resolveEntry("),
                     "T-93-A3 顺序：撤钩 → 退役 → 装新代", "");
             check(reload.contains("if (!Boolean.TRUE.equals(ok))")
                             && sr.contains("genApkTime = apkTime;")

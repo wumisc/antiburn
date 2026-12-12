@@ -31,8 +31,12 @@ import io.github.libxposed.api.XposedModule;
  */
 final class SelfReload {
 
+    /** 模块自己的包名，用于 sourceDir 兜底取 APK。 */
     private static final String MODULE_PKG = "io.github.wumisc.antiburn";
     private static final String ENTRY = "io.github.wumisc.antiburn.SelfEntry";
+    /** {@link SelfDexLoader#loadClass} 被真正调到的次数：0 就说明又被 native 绕过了。 */
+    private static final java.util.concurrent.atomic.AtomicInteger LOADER_CALLS =
+            new java.util.concurrent.atomic.AtomicInteger();
     private static final long CHECK_MS = 20_000L;
     /**
      * v3.4.21：失败退避。原先固定 20 秒重试，一旦设备上载不动新代码（Android 14+ 拒绝可写 dex、
@@ -255,7 +259,7 @@ final class SelfReload {
         // 预检：只加载类，不执行静态初始化之外的任何动作
         Class<?> entry;
         try {
-            entry = Class.forName(ENTRY, true, child);
+            entry = resolveEntry(child);
         } catch (ClassNotFoundException cnf) {
             // v3.5.3：旧版这条路径失败时一句日志都没有 —— 真机 id 107 / 108 里只有
             // `SELFLOAD fail ClassNotFoundException … SelfEntry`，无法区分「APK 路径读不到」
@@ -272,12 +276,13 @@ final class SelfReload {
             loadPath = staged;
             child = new SelfDexLoader(loadPath, dexDir(ctx), null, new ApiOnlyParent(api));
             try {
-                entry = Class.forName(ENTRY, true, child);
+                entry = resolveEntry(child);
             } catch (ClassNotFoundException cnf2) {
                 XposedInit.diagForce("SELFLOAD giveup staged=" + new File(loadPath).getName()
                         + " len=" + new File(loadPath).length() + " " + cnf2
                         + " r=" + new File(loadPath).canRead()
                         + " w=" + new File(loadPath).canWrite()
+                        + " ldc=" + LOADER_CALLS.get()
                         + " tra=" + briefStack(cnf2));
                 throw cnf2;
             }
@@ -329,6 +334,28 @@ final class SelfReload {
         }
     }
 
+    /**
+     * 载入新代的入口类。
+     *
+     * <p><b>v3.5.10 修复（真机全量失败 0 成功）</b>：旧版这里用
+     * {@code Class.forName(ENTRY, true, child)}。ART 对 {@code BaseDexClassLoader}
+     * 有一条 native 快路径（ClassLinker 直接查 DexPathList），<b>不经过 Java 层的
+     * {@code loadClass} 虚方法</b> —— 所以 {@link SelfDexLoader} 对模块前缀的定向加载
+     * 从来没被调用过，日志里 {@code SELFLOAD done} 出现 0 次、栈上也没有任何
+     * DexPathList 帧（只有 {@code Class#classForName|Class#forName}），就是这条的证据。</p>
+     *
+     * <p>现在改成显式 {@code child.loadClass(ENTRY)}：这是纯 Java 虚调用，一定走
+     * {@link SelfDexLoader} 的重写；拿到 Class 后再用 {@code Class.forName} 触发静态初始化
+     * （此时类已在 findLoadedClass 缓存里，native 直接命中返回，不会再绕开）。</p>
+     */
+    private static Class<?> resolveEntry(ClassLoader cl) throws ClassNotFoundException {
+        Class<?> c = cl.loadClass(ENTRY);
+        if (c == null) {
+            throw new ClassNotFoundException(ENTRY);
+        }
+        return Class.forName(ENTRY, true, cl);
+    }
+
     private static String dexDir(Context ctx) {
         File d = new File(ctx.getCacheDir(), "selfreload");
         if (!d.exists()) {
@@ -343,7 +370,26 @@ final class SelfReload {
      * FD 由模块 App 进程打开自己的 base.apk 后经 Binder 传来，不受 /data/app SELinux 限制。
      * 任何一步失败返回 null，调用方退回原异常。
      */
+    /**
+     * 把模块 APK 拷到本进程缓存。
+     *
+     * <p>v3.5.10：provider 通道加 sourceDir 兜底。真机日志里 9 条
+     * {@code SELFLOAD stage-fail IllegalArgumentException Unknown authority
+     * io.github.wumisc.antiburn.config}（OPPO / OnePlus 多条）说明 provider 在某些
+     * 机型上根本解析不到 —— 此时 ConfigProvider 起没起来、包可见性给没给都不可控。
+     * SystemUI 是 system uid，读 {@code ApplicationInfo.sourceDir} 这条路不依赖 provider，
+     * 也不依赖 App 是否被杀，成功率高得多。</p>
+     */
     private static String stageApk(Context ctx) {
+        String viaProvider = stageFromProvider(ctx);
+        if (viaProvider != null) {
+            return viaProvider;
+        }
+        return stageFromSourceDir(ctx);
+    }
+
+    /** 经 ConfigProvider 拿只读 FD 再拷（常规路径，不受 SELinux 限制）。 */
+    private static String stageFromProvider(Context ctx) {
         ParcelFileDescriptor fd = null;
         try {
             android.os.Bundle req = new android.os.Bundle();
@@ -360,33 +406,9 @@ final class SelfReload {
                 XposedInit.diagForce("SELFLOAD stage-null fd（provider 没给 APK 句柄）");
                 return null;
             }
-            File out = new File(dexDir(ctx), "staged.apk");
-            // 上一轮留下的只读文件要先恢复可写，否则 FileOutputStream 直接 EACCES。
-            if (out.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                out.setWritable(true, true);
-                //noinspection ResultOfMethodCallIgnored
-                out.delete();
-            }
-            try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(fd);
-                 FileOutputStream os = new FileOutputStream(out)) {
-                fd = null; // 交给 AutoCloseInputStream 关闭
-                byte[] buf = new byte[64 * 1024];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    os.write(buf, 0, n);
-                }
-            }
-            // v3.4.21：Android 14+ 拒绝加载「可写」dex —— 真机日志里就是
-            // SecurityException Writable dex file '…/selfreload/staged.apk' is not allowed，
-            // 之前每 20 秒失败一次。写完立刻转只读，才过得了这一关。
-            //noinspection ResultOfMethodCallIgnored
-            out.setReadable(true, true);
-            //noinspection ResultOfMethodCallIgnored
-            out.setWritable(false, false);
-            //noinspection ResultOfMethodCallIgnored
-            out.setExecutable(false, false);
-            return out.getAbsolutePath();
+            InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(fd);
+            fd = null; // 交给 AutoCloseInputStream 关闭
+            return writeStaged(ctx, in);
         } catch (Throwable t) {
             XposedInit.diagForce("SELFLOAD stage-fail " + t.getClass().getSimpleName()
                     + (t.getMessage() == null ? "" : " " + t.getMessage()));
@@ -399,6 +421,67 @@ final class SelfReload {
                 }
             }
         }
+    }
+
+    /**
+     * 直接读模块安装目录里的 APK 再拷一份。
+     *
+     * <p>只有 {@link #stageFromProvider} 失败才会走到这里。SystemUI 的 system uid 能读
+     * {@code /data/app/...}，普通 App 进程读不到 —— 读不到就照旧返回 null，不硬撑。</p>
+     */
+    private static String stageFromSourceDir(Context ctx) {
+        try {
+            android.content.pm.ApplicationInfo ai = ctx.getPackageManager()
+                    .getApplicationInfo(MODULE_PKG, 0);
+            if (ai == null || ai.sourceDir == null) {
+                XposedInit.diagForce("SELFLOAD stage-src empty（拿不到 sourceDir）");
+                return null;
+            }
+            File src = new File(ai.sourceDir);
+            if (!src.canRead()) {
+                XposedInit.diagForce("SELFLOAD stage-src unreadable " + src.getName());
+                return null;
+            }
+            try (InputStream in = new java.io.FileInputStream(src)) {
+                String p = writeStaged(ctx, in);
+                XposedInit.diagForce("SELFLOAD stage-src ok len=" + new File(p).length()
+                        + " from=" + src.getName());
+                return p;
+            }
+        } catch (Throwable t) {
+            XposedInit.diagForce("SELFLOAD stage-src fail " + t.getClass().getSimpleName()
+                    + (t.getMessage() == null ? "" : " " + t.getMessage()));
+            return null;
+        }
+    }
+
+    /** 写缓存副本：先恢复可写再覆盖，写完立刻转只读（Android 14+ 拒绝可写 dex）。 */
+    private static String writeStaged(Context ctx, InputStream in) throws Exception {
+        File out = new File(dexDir(ctx), "staged.apk");
+        // 上一轮留下的只读文件要先恢复可写，否则 FileOutputStream 直接 EACCES。
+        if (out.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            out.setWritable(true, true);
+            //noinspection ResultOfMethodCallIgnored
+            out.delete();
+        }
+        try (InputStream src = in; FileOutputStream os = new FileOutputStream(out)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = src.read(buf)) > 0) {
+                os.write(buf, 0, n);
+            }
+        }
+        // v3.4.21：Android 14+ 拒绝加载「可写」dex —— 真机日志里就是
+        // SecurityException Writable dex file '…/selfreload/staged.apk' is not allowed，
+        // 之前每 20 秒失败一次。写完立刻转只读，才过得了这一关。
+        //noinspection ResultOfMethodCallIgnored
+        out.setReadable(true, true);
+        //noinspection ResultOfMethodCallIgnored
+        out.setWritable(false, false);
+        //noinspection ResultOfMethodCallIgnored
+        out.setExecutable(false, false);
+        return out.getAbsolutePath();
     }
 
     private static String currentProcessName(Application app) {
@@ -433,6 +516,7 @@ final class SelfReload {
 
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            LOADER_CALLS.incrementAndGet();
             if (!name.startsWith("io.github.wumisc.antiburn.")) {
                 return super.loadClass(name, resolve);
             }
