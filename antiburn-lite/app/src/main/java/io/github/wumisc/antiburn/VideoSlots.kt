@@ -35,6 +35,8 @@ internal object VideoSlots {
     const val LIVE_PICK = "圈选隐藏（直播间）"
     const val FEED_PICK = "圈选隐藏（刷视频）"
     const val HINT_TEXT = "文案引导"
+    /** v3.6.0：四家共用的静音喇叭位置名。判据在 Java 侧的 MuteHit，这里只管开关。 */
+    const val MUTE = "静音喇叭"
     const val INFO_BLOCK = "信息区与底部导航"
 
     /** 抖音：10 项，全部是已验证能力。 */
@@ -53,8 +55,9 @@ internal object VideoSlots {
             { it.enableLive }, { s, v -> s.copy(enableLive = v) }),
         RegionSlot("douyin.livePick", LIVE_PICK, "直播间内只藏圈选静态元素",
             { it.enableDyLiveHits }, { s, v -> s.copy(enableDyLiveHits = v) }),
-        // v3.4.24：左下 / 右下圆形静音喇叭，纯图形无文字，只能按几何 + 形状认
-        RegionSlot("douyin.mute", HINT_TEXT, "右下角静音喇叭，只藏图标不挡点击",
+        // v3.4.24：右下 / 右上圆形静音喇叭，纯图形无文字，只能按几何 + 形状认
+        // v3.6.0：改到统一位置名「静音喇叭」，与另外三家同一套说法
+        RegionSlot("douyin.mute", MUTE, "右下角 / 右上角的小喇叭；按形状认，点得到",
             { it.enableDyMute }, { s, v -> s.copy(enableDyMute = v) }),
     )
 
@@ -76,6 +79,11 @@ internal object VideoSlots {
         // 且一律走幽灵 —— 看不见，但三锚导航和选集仍然点得到。
         RegionSlot("drama.bottomBar", BOTTOM_BAR, "底栏整体；幽灵：看不到但点得到",
             { it.enableDramaBottom }, { s, v -> s.copy(enableDramaBottom = v) }),
+        // v3.6.0：红果播放器的静音小图标。暂无真机 id，只走几何兜底，默认关 ——
+        // 没数据硬写规则必然误伤，宁可先留空。
+        RegionSlot("drama.mute", MUTE, "播放页的静音小喇叭；几何兜底，暂无真机 id",
+            { it.enableDramaMute }, { s, v -> s.copy(enableDramaMute = v) },
+            note = "几何兜底项：命中为 0 或误伤时关掉即可，等真机 dump 再换精准规则"),
     )
 
     /** 快手：4 区域 + 2 圈选；主开关单独（关则全部不生效，不算槽位）。 */
@@ -94,6 +102,11 @@ internal object VideoSlots {
             { it.enableKsLiveHits }, { s, v -> s.copy(enableKsLiveHits = v) }),
         RegionSlot("ks.feedPick", FEED_PICK, "只藏全屏观看 / AI 提示等静态元素，互动数字绝不藏",
             { it.enableKsFeedHits }, { s, v -> s.copy(enableKsFeedHits = v) }),
+        // v3.6.0：静音喇叭从「右侧互动列」里拆出来单独一项。旧版它跟着总开关走，
+        // 用户想留喇叭就得连右侧列一起放弃。
+        RegionSlot("ks.mute", MUTE, "右下角「取消静音」圆钮，真机 id 实证；受快手总开关约束",
+            { it.enableKsMute }, { s, v -> s.copy(enableKsMute = v) },
+            note = "还需打开上方「快手」总开关，否则整个进程不接管"),
     )
 
     /**
@@ -116,6 +129,11 @@ internal object VideoSlots {
         RegionSlot("bili.corner", CORNER, "右上 / 左上角常驻按钮",
             { it.enableBilibili && it.enableBiliCorner },
             { s, v -> s.copy(enableBilibili = v, enableBiliCorner = v) }),
+        // v3.6.0：全屏播放的静音键。B站 也没有稳定 id，几何兜底 + 默认关。
+        RegionSlot("bili.mute", MUTE, "全屏播放的静音键；几何兜底，暂无真机 id",
+            { it.enableBilibili && it.enableBiliMute },
+            { s, v -> s.copy(enableBilibili = v, enableBiliMute = v) },
+            note = "几何兜底项：需 B站 总开关同时打开"),
     )
 
     /**

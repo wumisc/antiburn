@@ -1558,7 +1558,7 @@ public class FeatureAuditTest {
                 "T-36f Config 加载时按配置回写 B站 三项（不再强制归零）", "");
         String main292 = read(dir.resolve("MainActivity.kt"));
         String slots292 = read(dir.resolve("VideoSlots.kt"));
-        check(countLiteral(slots292, "RegionSlot(\"bili.") == 4 && slots292.contains("enableBiliRight")
+        check(countLiteral(slots292, "RegionSlot(\"bili.") == 5 && slots292.contains("enableBiliRight")
                         && slots292.contains("enableBiliTop") && slots292.contains("enableBiliBottom")
                         && slots292.contains("enableBiliCorner"),
                 "T-36g B站 四区槽位齐全（右侧列 / 顶部栏 / 底部栏 / 角落）", "");
@@ -1578,12 +1578,12 @@ public class FeatureAuditTest {
             String hook114 = stripComments(read(dir.resolve("DouyinHook.java")));
             check(countLiteral(sl114, "RegionSlot(\"douyin.") == 8,
                     "T-114-A1 抖音 8 个槽位", "");
-            check(countLiteral(sl114, "RegionSlot(\"ks.") == 6,
-                    "T-114-A2 快手 6 个槽位", "");
-            check(countLiteral(sl114, "RegionSlot(\"drama.") == 7,
-                    "T-114-A3 红果 7 个槽位（含底栏）", "");
-            check(countLiteral(sl114, "RegionSlot(\"bili.") == 4,
-                    "T-114-A4 B站 4 个槽位（右侧 / 顶 / 底 / 角落）", "");
+            check(countLiteral(sl114, "RegionSlot(\"ks.") == 7,
+                    "T-114-A2 快手 7 个槽位（含静音喇叭）", "");
+            check(countLiteral(sl114, "RegionSlot(\"drama.") == 8,
+                    "T-114-A3 红果 8 个槽位（含底栏与静音）", "");
+            check(countLiteral(sl114, "RegionSlot(\"bili.") == 5,
+                    "T-114-A4 B站 5 个槽位（右侧 / 顶 / 底 / 角落 / 静音）", "");
             check(cfg114.contains("public static volatile boolean enableBiliTop")
                             && cfg114.contains("public static volatile boolean enableBiliBottom")
                             && cfg114.contains("public static volatile boolean enableBiliCorner")
@@ -2063,9 +2063,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 198
-                    && "3.5.10".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 198 / 3.5.10（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 199
+                    && "3.6.0".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 199 / 3.6.0（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -2141,8 +2141,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 198
-                    && "3.5.10".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 199
+                    && "3.6.0".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2180,9 +2180,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 198
-                    && "3.5.10".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 198 / 3.5.10（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 199
+                    && "3.6.0".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 199 / 3.6.0（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -2223,9 +2223,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 198
-                    && "3.5.10".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 198 / 3.5.10（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 199
+                    && "3.6.0".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 199 / 3.6.0（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2300,8 +2300,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 198
-                    && "3.5.10".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 199
+                    && "3.6.0".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2345,9 +2345,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 198
-                    && "3.5.10".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 198 / 3.5.10（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 199
+                    && "3.6.0".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 199 / 3.6.0（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2614,7 +2614,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 198 && "3.5.10".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 199 && "3.6.0".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3508,7 +3508,7 @@ public class FeatureAuditTest {
                                     // v3.5.6 授权改动：HOOK 行判重键拆稳定字段（功耗）。rgeo/l3/rrej 每帧
                     // 都在变，旧 sig 判重等于永不命中 —— 真机 48 分钟 279 条 HOOK 行。
                     // 改动后基线重锁，并额外断言「判重用的是 key 而不是 sig」。
-                    check("9f2778a3cde005bee276d7baf5881f0759d687d0ed20b8c2e0d7688152dd5c00".equals(dyNormHash)
+                    check("364140492ce08c8c7e8e7bdc85aacfc3534d043cfc588f556f6793d1b1ef1a58".equals(dyNormHash)
                             && count(dyNorm, Pattern.quote("key.equals(lastHookSig)")) == 1
                             && count(dyNorm, Pattern.quote("lastHookSig = key;")) == 1
                             && fetchLines == 11
@@ -3701,7 +3701,7 @@ public class FeatureAuditTest {
                     // v3.4.27 授权改动：状态栏常隐相位短路（lastAlwaysHide + alwaysHide 三行），基线重锁
                     // v3.5.9 授权改动：Config 新增 eye_dark_follow（深色跟随开关）+ 解析分支，基线重锁
                     {"Controller.java", "2f85b02462225d7aae4b7eb47b463445cd516780713b0bda47d14665ea7cdc01"},
-                    {"Config.java", "815b82f8d6e32c07e7c843407499d366be1163626e8d8ed885fdbcf309740a89"},
+                    {"Config.java", "e9c8c1243354410e7dbb9407bac1a49ad1af2d423dc525490e8cd2e2fcc7b4fe"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3871,7 +3871,7 @@ public class FeatureAuditTest {
 
             // G8 · 越界哈希零改（G8a 冻结 8 文件）+ 授权/无障碍文件基线（实测值，待主理人复核锁定）
             String[][] p1Frozen = {
-                    {"Config.java",      "815b82f8d6e32c07e7c843407499d366be1163626e8d8ed885fdbcf309740a89"},
+                    {"Config.java",      "e9c8c1243354410e7dbb9407bac1a49ad1af2d423dc525490e8cd2e2fcc7b4fe"},
                     // v3.0.16 授权改动：enable_app_overlay 默认 1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3984,8 +3984,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 198
-                    && "3.5.10".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 199
+                    && "3.6.0".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 198 / 3.5.10", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -5698,16 +5698,18 @@ public class FeatureAuditTest {
                     "T-105-A1 静音按钮 id 用真机实测值 cancel_mute_button", "");
             check(dy.contains("KS_MUTE_TEXTS = {\"取消静音\", \"静音\"}"),
                     "T-105-A2 文案兜底「取消静音 / 静音」在", "");
-            check(dy.contains("hideKsMute(lastRoot);"),
-                    "T-105-A3 挂进快手分支", "");
-            check(dy.contains("l[1] > h * 0.60f && l[1] + v.getHeight() < h * 0.95f")
-                            && dy.contains("l[0] + v.getWidth() / 2 > w * 0.68f"),
-                    "T-105-A4 限域右下：中心 x>68%、顶边 y>60%、底边 y<95%", "");
+            // v3.6.0：判据收编进 MuteHit，快手只保留 id 白名单与开关映射
+            check(dy.contains("cancel_mute_button") && dy.contains("applyMute(lastRoot, videoKind());"),
+                    "T-105-A3 挂进统一入口 applyMute（不再单写 hideKsMute）", "");
+            String mh105 = stripComments(read(dir.resolve("MuteHit.java")));
+            check(mh105.contains("cx > w * 0.72f && cy > h * 0.60f")
+                            && mh105.contains("bottomRight"),
+                    "T-105-A4 限域右下（x>72%、y>60%）在统一判据里", "");
             check(dy.contains("for (View v : hits) {\n            hideGhost(v);") == false
                             || dy.contains("hideGhost(v);"),
                     "T-105-A5 走幽灵隐藏（点它仍能取消静音）", "");
-            check(dy.contains("|| !Config.enableKuaishou)"),
-                    "T-105-A6 受快手总开关控制，关掉即恢复", "");
+            check(dy.contains("Config.enableKuaishou && Config.enableKsMute"),
+                    "T-105-A6 受快手总开关 + 自己的静音开关双门约束", "");
         }
 
         // ---------- T-106 v3.4.20 抖音顶部频道标签行 ----------
@@ -5809,8 +5811,7 @@ public class FeatureAuditTest {
                             && count(dy2, "private static void collectKsFollowPill\\(") == 1
                             && count(dy2, "private static void hideKsShareGuide\\(View root\\)") == 1,
                     "T-110-A3 三个新函数各只定义一次（收集器与两条隐藏规则）", "");
-            check(dy2.contains("hideKsFollowPill(lastRoot);")
-                            && dy2.contains("hideKsMute(lastRoot);"),
+            check(dy2.contains("hideKsFollowPill(lastRoot);"),
                     "T-110-A4 头像规则挂在快手右侧列同一分支（跟右侧开关同生共死）", "");
             check(dy2.contains("hideKsShareGuide(lastRoot);")
                             && dy2.indexOf("hideKsShareGuide(lastRoot);") > dy2.indexOf("boolean hideBottom"),
@@ -5876,14 +5877,14 @@ public class FeatureAuditTest {
                     "T-112-A2 MainActivity 索引 52 + 键三处 + state 字段全链路", "");
             check(slot4.contains("RegionSlot(\"douyin.mute\"") && slot4.contains("it.enableDyMute"),
                     "T-112-A3 视频页多出「静音喇叭」一个独立槽位", "");
-            check(dy4.contains("private static void hideDyMute(View root)")
-                            && dy4.contains("private static void collectDyMute(")
-                            && dy4.contains("hideDyMute(lastRoot);"),
-                    "T-112-A4 抖音静音规则存在并挂在视频页分支", "");
-            check(dy4.contains("Math.abs(vw - vh) <= w * 0.035f")
-                            && dy4.contains("l[0] + vw / 2f > w * 0.72f")
-                            && dy4.contains("l[1] + vh / 2f > h * 0.60f"),
-                    "T-112-A5 静音只认右下近正方小图标（圆形 + 右缘 + 下缘）", "");
+            // v3.6.0：抖音静音判据迁到 MuteHit，且与顶部栏分支解耦
+            String mh112 = stripComments(read(dir.resolve("MuteHit.java")));
+            check(dy4.contains("applyMute(lastRoot, videoKind());")
+                            && !dy4.contains("hideDyMute(lastRoot);"),
+                    "T-112-A4 抖音静音走统一入口，不再挂在视频页/顶部栏分支里", "");
+            check(mh112.contains("Math.abs(vw - vh) > w * 0.035f")
+                            && mh112.contains("cx > w * 0.72f && cy > h * 0.60f"),
+                    "T-112-A5 仍只认近正方小图标 + 右下带（阈值原样搬过去）", "");
             check(dy4.contains("\"观看完整短剧\"") && dy4.contains("DRAMA_EPISODE_PREFIXES = {\"选集\"")
                             && dy4.contains("if (!t.contains(\"集\")) {"),
                     "T-112-A6 红果底条文案扩到「观看完整短剧」，且必须带「集」字", "");
@@ -5977,6 +5978,69 @@ public class FeatureAuditTest {
             check(store.contains("URL_RAW") && store.contains("URL_CDN")
                             && store.contains("optJSONArray(\"items\")"),
                     "T-115-A3 App 侧仍按 items / items_findhome 读，新增键不影响老版本", "");
+        }
+
+        // ---------- T-124 四个视频 App 静音喇叭统一（v3.6.0） ----------
+        System.out.println("== T-124 静音喇叭统一 ==");
+        {
+            String mute = stripComments(read(dir.resolve("MuteHit.java")));
+            check(mute.contains("enum Mode") && mute.contains("GHOST") && mute.contains("SHOW")
+                            && mute.contains("AUTO"),
+                    "T-124-A1 三种呈现齐全（常藏 / 常显 / 静音时才显）", "");
+            check(mute.contains("idsFor") && mute.contains("TEXTS") && mute.contains("geometry"),
+                    "T-124-A2 三级判据：id 白名单 → 文案 → 几何兜底", "");
+            check(mute.contains("bottomRight") && mute.contains("topRight")
+                            && mute.contains("containsVideoSurface"),
+                    "T-124-A3 两条候选带（右下 / 右上）且排除视频画面", "");
+            check(mute.contains("isStreamMute(AudioManager.STREAM_MUSIC)"),
+                    "T-124-A4 AUTO 按音乐流真实静音态决定显隐", "");
+
+            String cfg = stripComments(read(dir.resolve("Config.java")));
+            String slots = read(dir.resolve("VideoSlots.kt"));
+            check(cfg.contains("enable_ks_mute") && cfg.contains("enable_drama_mute")
+                            && cfg.contains("enable_bili_mute"),
+                    "T-124-A5 三家静音键进 conf（快手 / 红果 / B站 各有独立开关）", "");
+            check(count(slots, "MUTE, ") == 4,
+                    "T-124-A6 四个 App 的槽位表都出现「静音喇叭」",
+                    "n=" + count(slots, "MUTE, "));
+
+            String hook = stripComments(read(dir.resolve("DouyinHook.java")));
+            check(!hook.contains("hideDyMute(") && !hook.contains("hideKsMute("),
+                    "T-124-A7 旧的两个入口清零（不再各写一份判据）", "");
+            check(countLiteral(hook, "applyMute(lastRoot, videoKind())") == 1,
+                    "T-124-A8 静音只在区域开关之外统一跑一轮（与顶部栏/右侧列解耦）", "");
+            check(hook.contains(" miss") && hook.contains(" shown") && hook.contains("MUTE "),
+                    "T-124-A9 命中与失配都落 MUTE 诊断行", "");
+        }
+
+        // ---------- T-125 交互感知与自适应（v3.6.0） ----------
+        System.out.println("== T-125 交互感知与自适应 ==");
+        {
+            String tw = stripComments(read(dir.resolve("TouchWake.java")));
+            check(tw.contains("ViewRootImpl") && tw.contains("dispatchTouchEvent"),
+                    "T-125-A1 挂的是 ViewRootImpl.dispatchTouchEvent（手势真值）", "");
+            check(tw.contains("Config.touchGrace") && tw.contains("g <= 0"),
+                    "T-125-A2 宽限读 conf，0 即关闭（退回纯周期）", "");
+            check(tw.contains("onUserTouch"), "T-125-A3 触摸先做一次全量还原", "");
+
+            String hook2 = stripComments(read(dir.resolve("DouyinHook.java")));
+            check(count(hook2, "TouchWake.holding()") == 2,
+                    "T-125-A4 两个隐藏入口都装宽限门（hideSafe / hideGhost）",
+                    "n=" + count(hook2, "TouchWake.holding()"));
+            check(hook2.contains("sweepTouched();"), "T-125-A5 还原走 touched 台账，不漏孤儿", "");
+
+            String cfg2 = stripComments(read(dir.resolve("Config.java")));
+            check(!cfg2.contains("TouchWake"),
+                    "T-125-A6 Config 不反向依赖 TouchWake（宿主进程没有 xposed，会 NoClassDefFoundError）", "");
+
+            String ad = stripComments(read(dir.resolve("Adaptive.java")));
+            check(ad.contains("suggestion(") && ad.contains("K_SNOOZE") && ad.contains("K_MISTAKES"),
+                    "T-125-A7 建议条 + 24 小时静音 + 误伤计数三件套齐全", "");
+            check(count(ad, "ConfStore.update(") == 1 && ad.contains("eye_dark_follow"),
+                    "T-125-A8 只写 eye_dark_follow 一个键（推荐不擅改其它配置）",
+                    "n=" + count(ad, "ConfStore.update("));
+            check(ad.contains("getInt(K_MISTAKES, 0) >= 3"),
+                    "T-125-A9 猜错 3 次即永久闭麦（不再主动提示）", "");
         }
 
         System.out.println();

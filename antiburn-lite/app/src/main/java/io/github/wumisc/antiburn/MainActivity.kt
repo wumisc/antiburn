@@ -294,6 +294,25 @@ data class AbState(
     val enableDramaInfoHits: Boolean = false,
     /** v3.4.24：抖音右下角静音喇叭，纯图形无文字，单独一个开关。 */
     val enableDyMute: Boolean = false,
+    /**
+     * v3.6.0：快手 / 红果 / B站 的静音喇叭开关。
+     * 快手那条旧版跟着「右侧互动列」走，用户想留喇叭就得连互动列一起放弃。
+     */
+    val enableKsMute: Boolean = false,
+    val enableDramaMute: Boolean = false,
+    val enableBiliMute: Boolean = false,
+    /**
+     * v3.6.0：静音键呈现方式 —— 0 常藏（幽灵）/ 1 常显 / 2 自动（静音时才显）。
+     * 默认 2：没静音时那个小喇叭纯粹是常亮烧屏面，静音时才该露出来让人点「取消静音」。
+     */
+    val muteMode: Int = 2,
+    /**
+     * v3.6.0：触摸宽限秒数。手指离开后这段时间里一律不藏；
+     * 0 = 关闭交互感知，回到旧版纯周期。
+     */
+    val touchGrace: Int = 5,
+    /** v3.6.0：自适应调整总开关。关掉后不再按使用习惯提示/套用推荐配置。 */
+    val adaptive: Boolean = true,
     val hideSec: Int = 30,
     val showSec: Int = 10,
     val customPoems: String = "",
@@ -373,6 +392,9 @@ private val AbStateSaver = listSaver(
             s.statusNotifyHide,
             // v3.5.9：索引 57，深色跟随
             s.eyeDarkFollow,
+            // v3.6.0：索引 58..63，静音三键 / 呈现方式 / 触摸宽限 / 自适应
+            s.enableKsMute, s.enableDramaMute, s.enableBiliMute,
+            s.muteMode, s.touchGrace, s.adaptive,
         )
     },
     restore = { l: List<Any> ->
@@ -462,6 +484,14 @@ private val AbStateSaver = listSaver(
                 ksDotGuard = Bool(55),
                 // v3.5.9：索引 57，深色跟随（缺项按 true）
                 eyeDarkFollow = Bool(57, true),
+                // v3.6.0：索引 58..63。旧 Bundle 不足 64 项时 getOrNull 兜底，
+                // 静音三键默认关（老配置行为不变），呈现方式默认「自动」。
+                enableKsMute = Bool(58),
+                enableDramaMute = Bool(59),
+                enableBiliMute = Bool(60),
+                muteMode = Intv(61, 2).coerceIn(0, 2),
+                touchGrace = Intv(62, 5).coerceIn(0, 60),
+                adaptive = Bool(63, true),
             )
         }
     },
@@ -574,6 +604,13 @@ object AbConf {
             enableDramaInfoHits = b(map["enable_drama_info_hits"]),
             // v3.4.24：缺键默认 false，老配置升级后行为不变
             enableDyMute = b(map["enable_dy_mute"]),
+            // v3.6.0：三家静音键默认关；呈现方式默认「自动」，触摸宽限默认 5 秒
+            enableKsMute = b(map["enable_ks_mute"]),
+            enableDramaMute = b(map["enable_drama_mute"]),
+            enableBiliMute = b(map["enable_bili_mute"]),
+            muteMode = i(map["mute_mode"], 2).coerceIn(0, 2),
+            touchGrace = i(map["touch_grace"], 5).coerceIn(0, 60),
+            adaptive = b(map["adaptive"], true),
             hideSec = i(map["hide_duration"], 30),
             showSec = i(map["show_duration"], 10),
             customPoems = "",
@@ -670,6 +707,13 @@ object AbConf {
         lines["enable_drama_info_hits"] = if (s.enableDramaInfoHits) "1" else "0"
         // v3.4.24：抖音静音喇叭
         lines["enable_dy_mute"] = if (s.enableDyMute) "1" else "0"
+        // v3.6.0：三家静音键 + 呈现方式 + 触摸宽限 + 自适应
+        lines["enable_ks_mute"] = if (s.enableKsMute) "1" else "0"
+        lines["enable_drama_mute"] = if (s.enableDramaMute) "1" else "0"
+        lines["enable_bili_mute"] = if (s.enableBiliMute) "1" else "0"
+        lines["mute_mode"] = s.muteMode.coerceIn(0, 2).toString()
+        lines["touch_grace"] = s.touchGrace.coerceIn(0, 60).toString()
+        lines["adaptive"] = if (s.adaptive) "1" else "0"
         lines["hide_duration"] = s.hideSec.coerceIn(5, 3600).toString()
         lines["show_duration"] = s.showSec.coerceIn(1, 3600).toString()
         // 多行文本必须编码成单行，否则后面的 key 会被挤成非法行、配置解析错乱
@@ -763,6 +807,17 @@ object AbConf {
         putB("enable_ks_feed_hits", old.enableKsFeedHits, new.enableKsFeedHits)
         putB("enable_drama_info_hits", old.enableDramaInfoHits, new.enableDramaInfoHits)
         putB("enable_dy_mute", old.enableDyMute, new.enableDyMute)
+        // v3.6.0：静音三键与两个整型键，与 save 字面量逐字对齐
+        putB("enable_ks_mute", old.enableKsMute, new.enableKsMute)
+        putB("enable_drama_mute", old.enableDramaMute, new.enableDramaMute)
+        putB("enable_bili_mute", old.enableBiliMute, new.enableBiliMute)
+        putB("adaptive", old.adaptive, new.adaptive)
+        if (old.muteMode.coerceIn(0, 2) != new.muteMode.coerceIn(0, 2)) {
+            m["mute_mode"] = new.muteMode.coerceIn(0, 2).toString()
+        }
+        if (old.touchGrace.coerceIn(0, 60) != new.touchGrace.coerceIn(0, 60)) {
+            m["touch_grace"] = new.touchGrace.coerceIn(0, 60).toString()
+        }
         if (old.hideSec != new.hideSec) m["hide_duration"] = new.hideSec.coerceIn(5, 3600).toString()
         if (old.showSec != new.showSec) m["show_duration"] = new.showSec.coerceIn(1, 3600).toString()
         if (old.customPoems != new.customPoems) {
@@ -857,6 +912,8 @@ class MainActivity : ComponentActivity() {
                     android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
                     android.content.res.Configuration.UI_MODE_NIGHT_YES
         )
+        // v3.6.0：自适应只记「用了多少次、用错几次」，不采集任何内容（见 Adaptive 注释）。
+        try { Adaptive.session(this) } catch (t: Throwable) { }
         // v3.0.11 P2：冷启动时按 prefs 真值对本任务栈幂等生效（onResume 亦会再校正一次）。
         applyRecentsVisibility(this)
         // v3.0.24：常驻运行通知。在用户可见时启动前台服务才不受后台启动限制，
@@ -1553,6 +1610,26 @@ private fun ListModeChips(mode: String, onChange: (String) -> Unit) {
         for ((id, label) in items) {
             FilterChip(
                 selected = ConfStore.normMode(mode) == id,
+                onClick = { onChange(id) },
+                label = { Text(label, style = MaterialTheme.typography.bodySmall) },
+            )
+        }
+    }
+}
+
+/**
+ * v3.6.0：通用的「几个档位选一个」chips。静音呈现方式与触摸宽限都用它，
+ * 不再各写一份 Row + FilterChip（ListModeChips 是名单专用，语义不同不合并）。
+ */
+@Composable
+private fun IntChips(items: List<Pair<Int, String>>, value: Int, onChange: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for ((id, label) in items) {
+            FilterChip(
+                selected = value == id,
                 onClick = { onChange(id) },
                 label = { Text(label, style = MaterialTheme.typography.bodySmall) },
             )
@@ -3180,6 +3257,40 @@ private fun GeneralFeaturePage(
     var scopeText by remember { mutableStateOf<String?>(null) }
     // v3.2.38：上传日志同意状态，供「通用」页撤回 / 重新授权。
     var uploadConsent by remember { mutableStateOf(LogUploader.hasConsent(context)) }
+    // v3.6.0：自适应建议条。只露一行「现在夜里 / 系统是深色，要不要开深色跟随」，
+    // 不点就 24 小时不再出现；点「以后再说」等同一次明确的负反馈。
+    val suggestion = Adaptive.suggestion(context, state.eyeDarkFollow, state.adaptive)
+    if (suggestion != null && !Adaptive.muted(context)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Text(suggestion.title, style = MaterialTheme.typography.titleSmall,
+                color = UiPalette.ink(dark), fontWeight = FontWeight.Bold)
+            Text(suggestion.desc, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = true,
+                    onClick = {
+                        Adaptive.accept(context)
+                        onStateChange { s -> s.copy(eyeDarkFollow = true) }
+                    },
+                    label = { Text(suggestion.accept, style = MaterialTheme.typography.bodySmall) },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { Adaptive.dismiss(context) },
+                    label = { Text("以后再说", style = MaterialTheme.typography.bodySmall) },
+                )
+            }
+        }
+    }
     GroupTitle("系统栏与通用")
     OptionRow("状态栏", "顶部图标周期性隐藏", checked = state.enableStatusBar, dark = dark,
         onCheckedChange = { on -> onStateChange { s -> s.copy(enableStatusBar = on) } })
@@ -3203,6 +3314,59 @@ private fun GeneralFeaturePage(
                 "没生效说明那个 App 没勾，或它把背景写死了",
         checked = state.eyeDarkFollow, dark = dark,
         onCheckedChange = { on -> onStateChange { s -> s.copy(eyeDarkFollow = on) } })
+    // ===== v3.6.0：护眼与操作节奏 =====
+    // 这一组解决的是「周期跟用户搭不上边」：藏的时间点不能由定时器决定，得由用户的手决定。
+    GroupTitle("护眼与操作节奏")
+    OptionRow("触摸唤醒",
+        "手指一碰屏幕，所有藏起来的东西立刻回来；松手 " + state.touchGrace +
+                " 秒后才重新藏。想看评论区、想分享时不会再「刚要点就没了」。" +
+                "设 0 即关闭，回到旧版纯周期",
+        checked = state.touchGrace > 0, dark = dark,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(touchGrace = if (on) 5 else 0) } })
+    IntChips(
+        listOf(0 to "关闭", 3 to "3 秒", 5 to "5 秒", 8 to "8 秒", 15 to "15 秒"),
+        state.touchGrace,
+    ) { v -> onStateChange { s -> s.copy(touchGrace = v) } }
+    HintText("宽限期从手指离开屏幕那一刻开始算。滑动、点赞、开评论都算操作，期间一律显形。")
+    Text("静音键怎么处理",
+        style = MaterialTheme.typography.titleSmall,
+        color = UiPalette.ink(dark), fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 12.dp))
+    IntChips(
+        listOf(0 to "常藏", 1 to "常显", 2 to "静音时才显"),
+        state.muteMode,
+    ) { v -> onStateChange { s -> s.copy(muteMode = v) } }
+    HintText("四个视频 App 共用同一套判据（抖音 / 快手 / 红果 / B站 各自开关在「短视频」页）。" +
+            "「静音时才显」推荐：没静音时它只是个常亮的小图标，静音时才露出来让你点「取消静音」。")
+    OptionRow("自适应调整",
+        "按时间、系统深浅色和你的操作习惯给建议：首次使用给一套保守推荐，夜里提示开深色跟随；" +
+                "绝不擅自改动你已经手动设过的项。关掉后只剩你显式设的开关生效",
+        checked = state.adaptive, dark = dark,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(adaptive = on) } })
+    HintText("推荐配置只会打开这几项：状态栏、导航栏、深色跟随、抖音与快手的静音键，" +
+            "静音呈现设为「静音时才显」，触摸宽限 5 秒。其余区域开关一律不动。")
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(
+            selected = false,
+            onClick = {
+                onStateChange { s ->
+                    s.copy(
+                        enableStatusBar = true,
+                        enableNav = true,
+                        eyeDarkFollow = true,
+                        enableDyMute = true,
+                        enableKsMute = true,
+                        muteMode = 2,
+                        touchGrace = 5,
+                    )
+                }
+            },
+            label = { Text("应用推荐配置", style = MaterialTheme.typography.bodySmall) },
+        )
+    }
     OptionRow("隐藏时间", "左侧时钟；关掉就只清右侧图标", checked = state.statusClockOn, dark = dark,
         enabled = state.enableStatusBar,
         onCheckedChange = { on -> onStateChange { s -> s.copy(statusClockOn = on) } })

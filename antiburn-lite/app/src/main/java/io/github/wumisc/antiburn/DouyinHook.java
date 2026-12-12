@@ -467,6 +467,10 @@ public final class DouyinHook {
             selfPkg = pn;
             // 注入即无条件落盘：带真实包名与识别出的类型，一条就能确认「进程有没有被注入」。
             XposedInit.diagForce("HOOK-ATTACH pkg=" + pn + " kind=" + VideoApps.label(kind));
+            // v3.6.0：交互感知。Config 已在本进程加载过一次，先按它的 touch_grace 设宽限，
+            // 再挂 ViewRootImpl 的触摸回调（挂不上就只丢唤醒，周期隐藏照旧）。
+            Config.reload();
+            TouchWake.install(lpparam.classLoader);
             // 用 onResume（而非 onCreate）绑定当前页：新建/返回切换都能把布局监听迁移到当前前台页，
             // 单例监听 + 主动移除旧监听，避免每个 Activity 累积 addOnGlobalLayoutListener 造成 Activity 泄漏。
             XposedHelpers.findAndHookMethod(Activity.class, "onResume",
@@ -2919,6 +2923,11 @@ public final class DouyinHook {
             dRt = isDrama ? Config.enableDramaRt : Config.enableDouyinRt;
             dLt = isDrama ? Config.enableDramaLt : Config.enableDouyinLt;
         }
+        // v3.6.0：静音喇叭与任何区域开关都无关，单独一轮 —— 上一版把它塞在「顶部栏」和
+        // 「右侧互动列」分支里，用户关掉那两项，静音键就跟着不藏（真机反馈的原始现象）。
+        if (isVideoApp || isDrama) {
+            applyMute(lastRoot, videoKind());
+        }
         boolean dSwipe = isDrama && Config.enableDramaSwipe;
         // 开关关的区域立即恢复（不等到显示窗口），避免"明明关了导航栏还是消失"
         if (dLike) {
@@ -2941,7 +2950,6 @@ public final class DouyinHook {
             if (isKuaishou) {
                 hideKsRightById(lastRoot);
                 hideKsEntryById(lastRoot);
-                hideKsMute(lastRoot);
                 // v3.4.22：头像 + 关注光圈（图文页与视频页结构不同，单独按 id 补）
                 hideKsFollowPill(lastRoot);
             }
@@ -2962,8 +2970,6 @@ public final class DouyinHook {
             // v3.4.20：抖音顶部频道标签行（推荐 / 关注 / 精选 / 同城）单独补遮
             if (isVideoApp && !isDrama) {
                 hideDyTopTabs(lastRoot);
-                // v3.4.24：右下角静音喇叭，独立开关，只藏图标不挡点击
-                hideDyMute(lastRoot);
             }
         } else if (topBar != null) {
             showDeep(topBar);
@@ -3310,6 +3316,11 @@ public final class DouyinHook {
      */
     private static void hideGhost(View v) {
         if (v == null || forceShow || isOwnOverlay(v)) {
+            return;
+        }
+        // v3.6.0：同上。幽灵虽然点得到，但「看不见」等于「不知道点哪」，宽限期内一律拉亮。
+        if (TouchWake.holding()) {
+            showDeep(v);
             return;
         }
         try {
@@ -4013,6 +4024,13 @@ public final class DouyinHook {
         if (v == null) {
             return;
         }
+        // v3.6.0：手指还在屏幕上、或刚松手（宽限期内）一律显形。
+        // 周期藏「刚要评论就没了」的根源是藏的时间点跟用户动作无关；触摸是唯一可靠的
+        // 「我正在用」信号，比任何定时器都准。
+        if (TouchWake.holding()) {
+            showDeep(v);
+            return;
+        }
         if ("right".equals(what)) {
             ksRightAllow = "-";
         }
@@ -4419,8 +4437,44 @@ public final class DouyinHook {
     /** v3.4.22：头像关注光圈 / 分享给条的命中数去抖。 */
     private static int lastKsFollowN = 0;
     private static int lastKsShareN = 0;
-    /** v3.4.24：抖音静音喇叭命中数去抖。 */
+    /** v3.4.24：抖音静音喇叭命中数去抖；v3.6.0 起四家共用同一份去抖（进程内互不干扰）。 */
     private static int lastDyMuteN = 0;
+    /** v3.6.0：静音呈现方式的去抖标签，切换「藏 / 显」时补一行日志。 */
+    private static String lastMuteTag = "";
+
+    /**
+     * v3.6.0：MuteHit 的几何基元供给。
+     *
+     * <p>判据逻辑只有 {@link MuteHit} 一份，屏幕尺寸 / 自身遮罩 / 视频面 / 坐标这些
+     * 已经在本类验证过上万次的原语直接复用，避免第二份「屏幕宽度算法」在折叠屏上
+     * 各算各的、结果一个藏一个不藏。</p>
+     */
+    private static final MuteHit.Host MUTE_HOST = new MuteHit.Host() {
+        @Override
+        public int screenW(View root) {
+            return DouyinHook.screenW(root);
+        }
+
+        @Override
+        public int screenH(View root) {
+            return DouyinHook.screenH(root);
+        }
+
+        @Override
+        public boolean isOwnOverlay(View v) {
+            return DouyinHook.isOwnOverlay(v);
+        }
+
+        @Override
+        public boolean containsVideoSurface(View v) {
+            return DouyinHook.containsVideoSurface(v, 0);
+        }
+
+        @Override
+        public int[] loc(View v) {
+            return DouyinHook.loc(v);
+        }
+    };
     private static int lastDramaRecoN = -1;
 
     /** 快手互动按钮的朗读/显示文案（精确短文本才认，避免命中视频文案）。 */
@@ -4569,63 +4623,76 @@ public final class DouyinHook {
     }
 
     /**
-     * v3.4.24：抖音右下角「静音 / 取消静音」喇叭幽灵隐藏（独立开关 {@link Config#enableDyMute}）。
+     * v3.6.0：静音喇叭统一入口 —— 四个 App 共用 {@link MuteHit} 的判据与三种呈现。
      *
-     * <p>它没有可依赖的 resource-id（多版本换名），也没有文字，只能按形状认：
-     * 圆形（宽高差 ≤ 3.5% 屏宽）、6%~14% 屏宽、中心落在屏幕右下（x &gt; 72%、y &gt; 60%），
-     * 且自身不含视频表面。抖音的静音键是纯图形按钮，藏掉像素不挡点击 —— 走 hideGhost，
-     * 想调音量照样点得到。最多收 2 枚（竖屏只有一个，横屏可能左右各一）。</p>
+     * <p>上一版的两个缺陷在这里一次修掉：</p>
+     * <ul>
+     *   <li>抖音的静音隐藏被塞在「顶部栏」分支里 —— 用户关掉顶部栏，静音键就跟着不藏了。
+     *       现在它是独立调用点，与任何区域开关无关。</li>
+     *   <li>快手的静音判断绑在「右侧互动列」分支里，且没有自己的开关。现在四家各一个开关，
+     *       呈现方式（常藏 / 常显 / 静音时才显）全局统一。</li>
+     * </ul>
      */
-    private static void hideDyMute(View root) {
-        if (root == null || forceShow || !root.isAttachedToWindow()
-                || !Config.enableDyMute) {
+    private static void applyMute(View root, VideoApps.Kind kind) {
+        if (root == null || forceShow || !root.isAttachedToWindow() || !muteEnabled(kind)) {
             return;
         }
-        int w = screenW(root);
-        int h = screenH(root);
-        if (w <= 0 || h <= 0) {
-            return;
-        }
-        List<View> hits = new ArrayList<>();
-        collectDyMute(root, hits, 0, w, h);
+        List<View> hits = MuteHit.collect(root, kind, MUTE_HOST);
+        MuteHit.Mode mode = MuteHit.modeOf(Config.muteMode);
+        boolean hide = MuteHit.hideNow(root.getContext(), mode);
         for (View v : hits) {
-            hideGhost(v);
+            if (hide) {
+                hideGhost(v);
+            } else {
+                showDeep(v);
+            }
         }
-        if (hits.size() != lastDyMuteN) {
+        String tag = VideoApps.label(kind) + "/" + MuteHit.label(mode);
+        if (hits.size() != lastDyMuteN || !tag.equals(lastMuteTag)) {
             lastDyMuteN = hits.size();
-            XposedInit.diagForce("DY-MUTE x" + hits.size());
+            lastMuteTag = tag;
+            XposedInit.diagForce("MUTE " + tag + " x" + hits.size()
+                    + (hits.isEmpty() ? " miss" : (hide ? " hid" : " shown")));
         }
     }
 
-    private static void collectDyMute(View v, List<View> out, int depth, int w, int h) {
-        if (v == null || depth > MAX_DEPTH || out.size() >= 2) {
-            return;
-        }
-        if (isOwnOverlay(v) || v.getVisibility() == View.GONE) {
-            return;
-        }
-        if (!(v instanceof ViewGroup) && !(v instanceof TextView)) {
-            int vw = v.getWidth();
-            int vh = v.getHeight();
-            if (vw >= w * 0.05f && vw <= w * 0.14f
-                    && vh >= h * 0.05f && vh <= h * 0.14f
-                    && Math.abs(vw - vh) <= w * 0.035f      // 近正方，排除细长条与胶囊
-                    && !containsVideoSurface(v, 0)) {
-                int[] l = loc(v);
-                if (l != null && l[0] + vw / 2f > w * 0.72f
-                        && l[1] + vh / 2f > h * 0.60f) {
-                    out.add(v);
-                    return;
-                }
-            }
-        }
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) {
-                collectDyMute(g.getChildAt(i), out, depth + 1, w, h);
-            }
+    /**
+     * v3.6.0：用户碰了屏幕 —— 把台账里所有藏过的控件立刻点亮。
+     *
+     * <p>由 {@link TouchWake} 在 DOWN / MOVE / UP 上按 120ms 节流调用。不走各列表，
+     * 直接扫 {@code touched} 台账：列表每轮整体替换，只有台账是「动过就记」的完整集合。</p>
+     */
+    static void onUserTouch() {
+        try {
+            sweepTouched();
+        } catch (Throwable ignored) {
         }
     }
+
+    /**
+     * 当前进程属于哪一家。
+     *
+     * <p>直接问 {@link VideoApps} 这个唯一真源，而不是再拼四个布尔 ——
+     * 否则「新增一个渠道包」就要在第三处补 if（v2.8.0 的老坑）。</p>
+     */
+    private static VideoApps.Kind videoKind() {
+        return VideoApps.of(selfPkg);
+    }
+
+    /** 一个 App 一个开关；红果没有总开关，只看它自己那一项。 */
+    private static boolean muteEnabled(VideoApps.Kind kind) {
+        switch (kind) {
+            case KUAISHOU:
+                return Config.enableKuaishou && Config.enableKsMute;
+            case DRAMA:
+                return Config.enableDramaMute;
+            case BILIBILI:
+                return Config.enableBilibili && Config.enableBiliMute;
+            default:
+                return Config.enableDyMute;
+        }
+    }
+
 
     /**
      * v3.4.22：快手「头像 + 关注」光圈幽灵隐藏。
@@ -4842,70 +4909,6 @@ public final class DouyinHook {
         }
     }
 
-    private static void hideKsMute(View root) {
-        if (root == null || forceShow || !root.isAttachedToWindow() || !Config.enableKuaishou) {
-            return;
-        }
-        int w = screenW(root);
-        int h = screenH(root);
-        if (w <= 0 || h <= 0) {
-            return;
-        }
-        java.util.List<View> hits = new ArrayList<>();
-        collectKsMute(root, hits, 0, w, h);
-        for (View v : hits) {
-            hideGhost(v);
-        }
-    }
-
-    private static void collectKsMute(View v, java.util.List<View> out, int depth, int w, int h) {
-        if (v == null || depth > MAX_DEPTH || out.size() >= 4) {
-            return;
-        }
-        if (isOwnOverlay(v)) {
-            return;
-        }
-        boolean hit = false;
-        try {
-            boolean idHit = false;
-            String n = resName(v);
-            for (String k : KS_MUTE_IDS) {
-                if (k.equals(n)) {
-                    idHit = true;
-                    break;
-                }
-            }
-            boolean textHit = v instanceof ViewGroup && targetTextAll((ViewGroup) v, KS_MUTE_TEXTS, 1);
-            if (!idHit && !textHit && v instanceof TextView) {
-                String t = normText(((TextView) v).getText()) + normText(v.getContentDescription());
-                for (String k : KS_MUTE_TEXTS) {
-                    if (t.contains(k)) {
-                        textHit = true;
-                        break;
-                    }
-                }
-            }
-            if ((idHit || textHit) && v.getWidth() > 0 && v.getHeight() > 0
-                    && v.getWidth() < w * 0.30f && v.getHeight() < h * 0.12f
-                    && !containsVideoSurface(v, 0)) {
-                int[] l = loc(v);
-                if (l != null && l[0] + v.getWidth() / 2 > w * 0.68f
-                        && l[1] > h * 0.60f && l[1] + v.getHeight() < h * 0.95f) {
-                    out.add(v);
-                    hit = true;
-                }
-            }
-        } catch (Throwable ignored) {
-            hit = false;
-        }
-        if (hit || !(v instanceof ViewGroup)) {
-            return;
-        }
-        ViewGroup g = (ViewGroup) v;
-        for (int i = 0; i < g.getChildCount(); i++) {
-            collectKsMute(g.getChildAt(i), out, depth + 1, w, h);
-        }
-    }
 
     /** v3.4.18：底部「合集入口」卡片按 id 补遮（贴底、通栏、矮），同样用幽灵隐藏。 */
     private static void hideKsEntryById(View root) {

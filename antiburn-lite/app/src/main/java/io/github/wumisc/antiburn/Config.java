@@ -78,6 +78,34 @@ public final class Config {
     public static volatile boolean enableDramaInfoHits = false;
     /** v3.4.24：抖音右下角静音喇叭独立开关（视频页常见的常驻圆形图标，纯图形无文字）。 */
     public static volatile boolean enableDyMute = false;
+    /**
+     * v3.6.0：快手 / 红果 / B站 的静音喇叭独立开关。
+     *
+     * <p>快手那条 {@code cancel_mute_button} 早就有了，但一直挂在「快手总开关」上没有
+     * 自己的入口；红果与 B站 则是从来没做。三个键默认 false，老配置升级行为不变。</p>
+     */
+    public static volatile boolean enableKsMute = false;
+    public static volatile boolean enableDramaMute = false;
+    public static volatile boolean enableBiliMute = false;
+    /**
+     * v3.6.0：静音键的呈现方式。0 常藏（幽灵）/ 1 常显 / 2 自动（静音时才显）。
+     *
+     * <p>为什么要有「常显」：静音键是唯一能告诉用户「现在没声音」的控件。
+     * AUTO 是默认推荐值 —— 没静音时它只是个常亮的小图标（纯粹烧屏面），
+     * 静音时才露出来让用户点「取消静音」。缺键按 2。</p>
+     */
+    public static volatile int muteMode = 2;
+    /**
+     * v3.6.0：触摸宽限秒数。手指离开屏幕后的这段时间里一律不藏，让用户点得到。
+     *
+     * <p>0 = 关闭交互感知，退回旧版纯周期。上限 60 秒，缺键按 5。</p>
+     */
+    public static volatile int touchGrace = 5;
+    /**
+     * v3.6.0：自适应调整总开关。关掉后所有「按使用习惯自动调整」的逻辑停止，
+     * 只保留用户显式设置的开关值。
+     */
+    public static volatile boolean adaptive = true;
     public static volatile boolean enablePoem = false;
     /** v3.4.25：默认开启——球是「用户发现隐藏区域」的唯一入口，默认关等于没人知道。 */
     public static volatile boolean enableBall = true;
@@ -705,6 +733,9 @@ public final class Config {
                 + " v307=" + bits(enableKsLiveHits, enableDyLiveHits,
                         enableKsFeedHits, enableDramaInfoHits)
                 + " v308=" + bits(enableDyMute)
+                // v3.6.0：静音三键 + 呈现方式 + 触摸宽限，排障时一眼看全
+                + " v309=" + bits(enableKsMute, enableDramaMute, enableBiliMute)
+                + " mm=" + muteMode + " tg=" + touchGrace + " adp=" + (adaptive ? "1" : "0")
                 + " ver=" + BuildConfig.VERSION_NAME + staleTag());
     }
 
@@ -848,6 +879,9 @@ public final class Config {
         boolean ksl = enableKsLiveHits, dyl = enableDyLiveHits;
         boolean ksf = enableKsFeedHits, dri = enableDramaInfoHits;
         boolean dym = enableDyMute;
+        boolean ksm = enableKsMute, drm = enableDramaMute, bim = enableBiliMute;
+        int mm = muteMode, tg = touchGrace;
+        boolean adp = adaptive;
         boolean live = enableLive, poem = enablePoem, ball = enableBall;
         boolean ic = enableIcon, lg = enableLog;
         boolean ao = enableAppOverlay;
@@ -939,6 +973,12 @@ public final class Config {
                 case "enable_ks_feed_hits":   ksf = "1".equals(v); break;
                 case "enable_drama_info_hits": dri = "1".equals(v); break;
                 case "enable_dy_mute":        dym = "1".equals(v); break;
+                case "enable_ks_mute":        ksm = "1".equals(v); break;
+                case "enable_drama_mute":     drm = "1".equals(v); break;
+                case "enable_bili_mute":      bim = "1".equals(v); break;
+                case "mute_mode":             mm = parseInt(v, mm); break;
+                case "touch_grace":           tg = parseInt(v, tg); break;
+                case "adaptive":              adp = "1".equals(v); break;
                 // v2.7.1 旧键迁移：新独立键存在时一律优先，与键在文件中的先后顺序无关。
                 // 旧键先于新键出现时由后面的新键覆盖；旧键后出现时在这里跳过。
                 case "enable_video_right":
@@ -1066,6 +1106,12 @@ public final class Config {
         enableKsFeedHits = ksf;
         enableDramaInfoHits = dri;
         enableDyMute = dym;
+        enableKsMute = ksm;
+        enableDramaMute = drm;
+        enableBiliMute = bim;
+        muteMode = mm < 0 || mm > 2 ? 2 : mm;
+        touchGrace = Math.max(0, Math.min(60, tg));
+        adaptive = adp;
         enableLive = live;
         enablePoem = poem;
         enableBall = ball;
