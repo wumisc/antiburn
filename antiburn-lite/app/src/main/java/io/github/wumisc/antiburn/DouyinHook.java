@@ -482,6 +482,10 @@ public final class DouyinHook {
                                 View decor = a.getWindow().getDecorView();
                                 // 让 currentDecor 始终指向当前前台页面（小球与重扫都用它）
                                 currentDecor = decor;
+                                // v3.6.4：护眼暖色层（默认「仅这几个视频 App」）。
+                                // 加在 DecorView 末尾、不吃触摸，跟着这一页一起销毁，
+                                // 所以离开 App 就自然消失，不需要权限也不需要前台判定。
+                                WarmLayer.sync(a, decor);
                                 String cn = a.getClass().getName();
                                 currentActShort = cn.substring(cn.lastIndexOf('.') + 1);
                                 // 悬浮球开关（抖音/红果）：开则创建，关则移除
@@ -551,6 +555,10 @@ public final class DouyinHook {
                 // v3.0.7：布局事件补一路定向隐藏施加（不收集，只按门控施加已有列表）
                 updateTargetedHide(null);
                 View cur = currentDecor;
+                // 用户刚改了强度 / 色调就回到 App：布局事件里顺手重新上色
+                if (cur != null) {
+                    WarmLayer.recolor(cur.getContext(), cur);
+                }
                 long now = System.currentTimeMillis();
                 // v3.4.35：800 → 1200ms，与下面页面类型判定同频。
                 // 短视频页在高刷机上每秒能来十几趟 onGlobalLayout，每趟都要花
@@ -2324,6 +2332,12 @@ public final class DouyinHook {
         rightTop = null;
         leftTop = null;
         currentDecor = null;
+        // v3.6.4：暖色层是挂在宿主 DecorView 上的子 View，必须一起摘掉，
+        // 否则旧类加载器的 View 会留在宿主树上，热重载后新旧两代都以为自己还活着。
+        try {
+            WarmLayer.releaseFrom(currentDecor);
+        } catch (Throwable ignored) {
+        }
         lastRoot = null;
         missRounds.clear();
         hidden = false;

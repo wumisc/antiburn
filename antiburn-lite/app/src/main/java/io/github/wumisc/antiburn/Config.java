@@ -189,6 +189,11 @@ public final class Config {
      */
     public static volatile boolean eyeWarmDayOff = false;
     /**
+     * v3.6.4：暖色层作用范围。0 = 仅四个视频 App（默认，画在宿主 DecorView 里，
+     * 不需要悬浮窗权限），1 = 全部界面（走 {@link EyeWarmOverlay} 的全屏窗）。
+     */
+    public static volatile int eyeWarmScope = 0;
+    /**
      * v3.2.7：超级岛 / 焦点通知联动（缺键按 true）。
      *
      * <p>开启后，SystemUI 收到焦点通知（HyperIsland 生成的岛、原生超级岛）时，
@@ -913,6 +918,7 @@ public final class Config {
         boolean ewarm = eyeWarm;
         int ewStr = eyeWarmStrength, ewTone = eyeWarmTone;
         boolean ewDay = eyeWarmDayOff;
+        int ewScope = eyeWarmScope;
         boolean isl = enableIslandLink;
         boolean lyc = enableLyricLink;
         String style = uiStyle;
@@ -1035,6 +1041,7 @@ public final class Config {
                 case "eye_warm_strength":     ewStr = parseInt(v, ewStr); break;
                 case "eye_warm_tone":         ewTone = parseInt(v, ewTone); break;
                 case "eye_warm_day_off":      ewDay = "1".equals(v); break;
+                case "eye_warm_scope":        ewScope = parseInt(v, ewScope); break;
                 case "enable_log": lg = "1".equals(v); break;
                 // v2.8.4：暂停生效。配置里即使还是 1（v2.8.2/2.8.3 写进去的），
                 // 也不再生效 —— 否则用户升级后照样被黑块盖住。
@@ -1098,6 +1105,7 @@ public final class Config {
         eyeWarmStrength = Math.max(0, Math.min(60, ewStr));
         eyeWarmTone = Math.max(0, Math.min(2, ewTone));
         eyeWarmDayOff = ewDay;
+        eyeWarmScope = (ewScope == 1) ? 1 : 0;
         enableIslandLink = isl;
         enableLyricLink = lyc;
         engine = ConfStore.normEngine(engRaw);

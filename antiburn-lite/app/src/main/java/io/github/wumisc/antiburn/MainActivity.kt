@@ -322,6 +322,8 @@ data class AbState(
     val eyeWarmTone: Int = 0,
     /** v3.6.2：系统浅色（白天）时不叠暖色。默认关 —— 装完立刻能看到偏色。 */
     val eyeWarmDayOff: Boolean = false,
+    /** v3.6.4：作用范围。0 = 仅四个视频 App（默认）；1 = 全部界面（需悬浮窗权限）。 */
+    val eyeWarmScope: Int = 0,
     val hideSec: Int = 30,
     val showSec: Int = 10,
     val customPoems: String = "",
@@ -405,7 +407,7 @@ private val AbStateSaver = listSaver(
             s.enableKsMute, s.enableDramaMute, s.enableBiliMute,
             s.muteMode, s.touchGrace, s.adaptive,
             // v3.6.2：索引 64..67，护眼暖色滤镜（开关 / 强度 / 色调 / 白天关闭）
-            s.eyeWarm, s.eyeWarmStrength, s.eyeWarmTone, s.eyeWarmDayOff,
+            s.eyeWarm, s.eyeWarmStrength, s.eyeWarmTone, s.eyeWarmDayOff, s.eyeWarmScope,
         )
     },
     restore = { l: List<Any> ->
@@ -508,6 +510,8 @@ private val AbStateSaver = listSaver(
                 eyeWarmStrength = Intv(65, 30).coerceIn(0, 60),
                 eyeWarmTone = Intv(66, 0).coerceIn(0, 2),
                 eyeWarmDayOff = Bool(67, false),
+                // v3.6.4：索引 68。0 仅视频 App / 1 全部界面
+                eyeWarmScope = Intv(68, 0).coerceIn(0, 1),
             )
         }
     },
@@ -633,6 +637,7 @@ object AbConf {
             eyeWarmStrength = i(map["eye_warm_strength"], 30).coerceIn(0, 60),
             eyeWarmTone = i(map["eye_warm_tone"], 0).coerceIn(0, 2),
             eyeWarmDayOff = b(map["eye_warm_day_off"], false),
+            eyeWarmScope = if (map["eye_warm_scope"] == "1") 1 else 0,
             hideSec = i(map["hide_duration"], 30),
             showSec = i(map["show_duration"], 10),
             customPoems = "",
@@ -741,6 +746,7 @@ object AbConf {
         lines["eye_warm_strength"] = s.eyeWarmStrength.coerceIn(0, 60).toString()
         lines["eye_warm_tone"] = s.eyeWarmTone.coerceIn(0, 2).toString()
         lines["eye_warm_day_off"] = if (s.eyeWarmDayOff) "1" else "0"
+        lines["eye_warm_scope"] = if (s.eyeWarmScope == 1) "1" else "0"
         lines["hide_duration"] = s.hideSec.coerceIn(5, 3600).toString()
         lines["show_duration"] = s.showSec.coerceIn(1, 3600).toString()
         // 多行文本必须编码成单行，否则后面的 key 会被挤成非法行、配置解析错乱
@@ -848,6 +854,9 @@ object AbConf {
         // v3.6.2：暖色滤镜四个键，与 save 字面量逐字对齐
         putB("eye_warm", old.eyeWarm, new.eyeWarm)
         putB("eye_warm_day_off", old.eyeWarmDayOff, new.eyeWarmDayOff)
+        if (old.eyeWarmScope != new.eyeWarmScope) {
+            m["eye_warm_scope"] = if (new.eyeWarmScope == 1) "1" else "0"
+        }
         if (old.eyeWarmStrength.coerceIn(0, 60) != new.eyeWarmStrength.coerceIn(0, 60)) {
             m["eye_warm_strength"] = new.eyeWarmStrength.coerceIn(0, 60).toString()
         }
@@ -3396,6 +3405,16 @@ private fun GeneralFeaturePage(
         listOf(0 to "暖黄", 1 to "琥珀", 2 to "偏绿"),
         state.eyeWarmTone,
     ) { v -> onStateChange { s -> s.copy(eyeWarmTone = v) } }
+    Text("作用范围",
+        style = MaterialTheme.typography.titleSmall,
+        color = UiPalette.ink(dark), fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 12.dp))
+    // v3.6.4：默认只在四个视频 App 里偏色 —— 暖色是宿主进程加进 DecorView 的一层，
+    // 跟着页面一起出现、一起销毁，不需要悬浮窗权限，也不会让相册/股票泛暖。
+    IntChips(
+        listOf(0 to "仅 4 个视频 App", 1 to "全部界面"),
+        state.eyeWarmScope,
+    ) { v -> onStateChange { s -> s.copy(eyeWarmScope = v) } }
     OptionRow("白天恢复原样",
         "打开后，系统是浅色（白天）时自动撤掉暖色，保持原本色准；切到深色（夜间）再叠回来。" +
                 "默认关：一天到晚都偏色，想按昼夜走就打开它",
@@ -3405,22 +3424,29 @@ private fun GeneralFeaturePage(
     // v3.6.3：这一层由本应用自己挂的全屏悬浮窗来画，不看引擎、不看作用域，
     // 所以必须先给「显示在其他应用上层」，否则只在设置页样张里能预览。
     val warmGranted = EyeWarmOverlay.canDraw(context)
+    val scopeAppOnly = state.eyeWarmScope == 0
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(if (warmGranted) UiPalette.accent(dark) else UiPalette.warn(dark))
+                .background(
+                    if (scopeAppOnly || warmGranted) UiPalette.accent(dark) else UiPalette.warn(dark)
+                )
         )
         Text(
-            if (warmGranted) "暖色层已生效：所有界面（含系统设置、网页电子书）都在同一层暖色下"
-            else "暖色层未生效：缺「显示在其他应用上层」权限，目前只在下面样张里预览",
+            when {
+                scopeAppOnly -> "暖色只在这 4 个 App 里出现：抖音 / 快手 / 红果 / B站，退出即消失，不需要任何权限"
+                warmGranted -> "暖色层已生效：所有界面（含系统设置、网页电子书）都在同一层暖色下"
+                else -> "暖色层未生效：缺「显示在其他应用上层」权限，目前只在下面样张里预览"
+            },
             style = MaterialTheme.typography.bodySmall,
-            color = if (warmGranted) MaterialTheme.colorScheme.onSurfaceVariant else UiPalette.warn(dark),
+            color = if (scopeAppOnly || warmGranted) MaterialTheme.colorScheme.onSurfaceVariant
+            else UiPalette.warn(dark),
             modifier = Modifier.padding(start = 8.dp),
         )
     }
-    if (!warmGranted) {
+    if (!scopeAppOnly && !warmGranted) {
         FilledTonalButton(
             onClick = { openOverlaySettings(context) },
             modifier = Modifier.padding(top = 8.dp),
@@ -3428,7 +3454,7 @@ private fun GeneralFeaturePage(
     }
     // 左右样张：左边原始、右边当前色调。调强度/色调时四只眼睛都能看出来，
     // 不用切到别的 App 反复猜「到底变了没有」。
-    val warmArgb = EyeWarmOverlay.color(context)
+    val warmArgb = EyeWarmOverlay.previewColor(context)
     Row(
         Modifier.fillMaxWidth().padding(top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

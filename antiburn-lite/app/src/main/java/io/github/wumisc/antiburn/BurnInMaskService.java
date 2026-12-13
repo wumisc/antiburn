@@ -1284,7 +1284,8 @@ public class BurnInMaskService extends AccessibilityService {
         }
         // v3.6.3：暖色的主通道搬到了宿主进程的全屏悬浮窗（EyeWarmOverlay），
         // 这里只在「用户没给悬浮窗权限、主通道挂不上」时兜底画一层，避免两层叠成双倍偏色。
-        int warm = !EyeWarmOverlay.isActive() ? Config.eyeWarmArgb(this) : 0;
+        int warm = (Config.eyeWarmScope == 1 && !EyeWarmOverlay.isActive())
+                ? Config.eyeWarmArgb(this) : 0;
         maskView.setWarm(warm);
         if (!masked) {
             maskView.setRects(null, null, java.util.Collections.emptyList());

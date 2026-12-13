@@ -251,6 +251,8 @@ public final class ConfStore {
         sb.append("enable_app_overlay=1\n");
         sb.append("enable_a11y_yield_notify=1\n");
         sb.append("enable_sys_overlay=0\n");
+        // v3.6.4：护眼暖色层。默认「仅四个视频 App」，不写全局悬浮窗那一路。
+        sb.append("eye_warm_scope=0\n");
         return sb.toString();
     }
 

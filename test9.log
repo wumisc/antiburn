@@ -1,0 +1,1740 @@
+==============================================
+ 1/6 名单模式 + 界面结构（ListModeTest）
+==============================================
+== T-01 白名单：命中即豁免 ==
+  PASS  T-01a 命中→不干预  — false
+  PASS  T-01b 未命中→干预  — true
+  PASS  T-01c 空名单→全干预  — true
+== T-02 黑名单：仅命中才干预 ==
+  PASS  T-02a 命中→干预  — true
+  PASS  T-02b 未命中→豁免  — false
+== T-03 黑名单空集必须退回全干预（防「模块看起来坏了」）==
+  PASS  T-03 空黑名单→干预  — true
+== T-04 off：忽略名单 ==
+  PASS  T-04a off 命中仍干预  — true
+  PASS  T-04b off 未命中仍干预  — true
+== T-05 总开关优先于一切模式 ==
+  PASS  T-05 关闭总闸→不干预  — false
+== T-06 空包名不参与命中 ==
+  PASS  T-06a white + null 包名→干预  — true
+  PASS  T-06b black + null 包名→豁免  — false
+== T-07 normMode 归一 ==
+  PASS  T-07a null→white  — white
+  PASS  T-07b 空→white  — white
+  PASS  T-07c 未知值→white  — white
+  PASS  T-07d 大小写+空白  — black
+  PASS  T-07e 中文别名  — black
+  PASS  T-07f 关闭→off  — off
+== T-08 readLists 解析 ==
+  PASS  T-08a 三键各自独立  — white w=[com.a, com.b] b=[com.c]
+  PASS  T-08b white 取白名单  — [com.a, com.b]
+  PASS  T-08c black 取黑名单  — [com.c, com.d]
+== T-09 旧配置迁移（无 list_mode）==
+  PASS  T-09a 缺模式→white（行为不变）  — white
+  PASS  T-09b 白名单内容保留  — [com.a]
+  PASS  T-09c 只有旧别名键→仍按 white  — white
+  PASS  T-09d 旧别名迁移进白名单  — [com.legacy]
+  PASS  T-09e 不留残留黑名单  — []
+== T-10 真实 parse：模式与名单一次性提交 ==
+  PASS  T-10a white 取白名单  — white [com.b, com.a]
+  PASS  T-10b black 取黑名单  — black [com.c]
+  PASS  T-10c 切 black 时目标键缺失→空集，不带入旧内容  — []
+  PASS  T-10d 空黑名单仍全干预  — true
+  PASS  T-10e off 忽略名单  — off []
+== T-11 真实 parse：旧配置升级后行为不变 ==
+  PASS  T-11a 无 list_mode→white  — white
+  PASS  T-11b 白名单原样保留  — [com.old]
+  PASS  T-11c 旧白名单仍然豁免  — false
+  PASS  T-11d 旧别名 blacklist 迁进白名单  — white [com.alias]
+== T-12 写键 / 解析键 / 默认配置 三者一致 ==
+  PASS  T-12a ConfStore 定义 list_mode
+  PASS  T-12b MainActivity 写入 list_mode
+  PASS  T-12c Config 解析 list_mode
+  PASS  T-12a ConfStore 定义 whitelist
+  PASS  T-12b MainActivity 写入 whitelist
+  PASS  T-12c Config 解析 whitelist
+  PASS  T-12a ConfStore 定义 blacklist
+  PASS  T-12b MainActivity 写入 blacklist
+  PASS  T-12c Config 解析 blacklist
+  PASS  T-12d 默认配置含 list_mode
+  PASS  T-12e App 不再删除 blacklist 键（它已是独立名单）
+  PASS  T-12f Hook 侧不再把 blacklist 当别名收集
+  PASS  T-12g 旧字段 whitelist 已彻底改名
+== T-13 切模式必须与两份名单同批落盘 ==
+  PASS  T-13a 切模式写 list_mode
+  PASS  T-13b 同批写 whitelist（防被当成空集）
+  PASS  T-13c 同批写 blacklist（防被当成空集）
+  PASS  T-13d 选择页接收模式参数
+  PASS  T-13e 选择页只改当前那份名单
+  PASS  T-13f 不再调用只认白名单的旧接口
+  PASS  T-13g 选择页标题不再硬编码白名单
+== T-14 AbStateSaver 索引对齐 ==
+  PASS  T-14a AbState 字段数(69) == Saver 保存项数(69)
+  PASS  T-14b 最大索引(68) == 字段数-1
+== T-15 界面唯一入口 / 开关可达 ==
+  PASS  T-15a 名单卡片全 App 只出现 1 处  — 调用点=1
+  PASS  T-15b 功能页不再重复渲染名单卡片
+  PASS  T-15c 功能页不再引用名单文本
+  PASS  T-15d 通用二级页已无「状态栏偏移」开关（像素微移改内置常开）
+  PASS  T-15e 周期时间在功能首页 + 弹窗小窗
+  PASS  T-15f 导航栏接收连续页进度
+  PASS  T-15g 进度源含页内偏移（否则仍是整页跳）
+  PASS  T-15h 导航栏用 snap 驱动指示器（非弹簧插值）
+  PASS  T-15i 动画引擎暴露连续置位入口
+== T-16 真实 parse：快手/B站新旧键迁移优先级 ==
+  PASS  T-16a 旧共用键只迁移给快手（B站底部区已删）  — ks=true bili=false
+  PASS  T-16b 新键 0 在前、旧键 1 在后：两个开关均保持关闭  — ks=false bili=false
+  PASS  T-16c 旧键 1 在前、新键 0 在后：结果与顺序无关  — ks=false bili=false
+  PASS  T-16d B站底部键即便写 1 也不生效（区域已删除，不留假开关）  — ks=false bili=false
+  PASS  T-16e 快手开启、B站关闭：独立状态双向成立  — ks=true bili=false
+  PASS  T-16f 快手独立键照旧生效；B站 只剩右侧，top/corner 一律不生效  — right/top/corner 均符合预期
+== T-17 直播暂停信号真实逻辑 ==
+  PASS  T-17a 当前前台包匹配且在有效期内：暂停成立
+  PASS  T-17b 前台包不同（快手等）：不暂停
+  PASS  T-17c 超过 15 秒未心跳：自动失效
+  PASS  T-17d 时间戳晚于当前时刻（时钟异常）：不暂停
+  PASS  T-17e 红果直播间同样生效（用户明确要求两应用一致）
+  PASS  T-17f 退出直播写入 0：立即恢复，不等过期
+  PASS  T-17g 空包名 / 损坏内容：按无信号处理（不误停）
+  PASS  T-17h 文件不存在：按无信号处理
+
+结果：79 通过 / 0 失败
+
+==============================================
+ 2/6 厂商适配（UiStyleTest）
+==============================================
+== T-01 七个合法 id 原样归一 ==
+  PASS  T-01 hyperos  — norm -> hyperos
+  PASS  T-01 magicos  — norm -> magicos
+  PASS  T-01 coloros  — norm -> coloros
+  PASS  T-01 originos  — norm -> originos
+  PASS  T-01 harmonyos  — norm -> harmonyos
+  PASS  T-01 flyme  — norm -> flyme
+  PASS  T-01 aosp  — norm -> aosp
+== T-02 大小写 / 空白归一 ==
+  PASS  T-02a 空白+大写  — ' HyperOS ' -> hyperos
+  PASS  T-02b 制表+换行  — -> harmonyos
+== T-03 脏值 / 空 / null 一律回退 aosp ==
+  PASS  T-03 null  — -> aosp
+  PASS  T-03   — -> aosp
+  PASS  T-03      — -> aosp
+  PASS  T-03 miui  — -> aosp
+  PASS  T-03 oneui  — -> aosp
+  PASS  T-03 flymeos  — -> aosp
+  PASS  T-03 aosp1  — -> aosp
+  PASS  T-03 <script>  — -> aosp
+== T-04 aosp 不避让中置胶囊、其余五家避让 ==
+  PASS  T-04a aosp guardCenter=false
+  PASS  T-04 hyperos guardCenter=true
+  PASS  T-04 magicos guardCenter=true
+  PASS  T-04 coloros guardCenter=true
+  PASS  T-04 originos guardCenter=true
+  PASS  T-04 harmonyos guardCenter=true
+  PASS  T-04 flyme guardCenter=true
+== T-05 六家参数确实差异化（不再是非 aosp 全等价）==
+        hyperos -> true/11/62
+        magicos -> true/10/58
+        coloros -> true/8/54
+        originos -> true/10/60
+        harmonyos -> true/9/56
+        flyme -> true/7/40
+        aosp -> false/0/0
+  PASS  T-05 七个 id 参数互不相同  — 实际 7 种：[true/11/62, true/10/58, true/8/54, true/10/60, true/9/56, true/7/40, false/0/0]
+== T-06 describe 含归一 id 且参数落在合理区间 ==
+  PASS  T-06 hyperos  — hyperos guard=true tol=11% width=62%
+  PASS  T-06 magicos  — magicos guard=true tol=10% width=58%
+  PASS  T-06 coloros  — coloros guard=true tol=8% width=54%
+  PASS  T-06 originos  — originos guard=true tol=10% width=60%
+  PASS  T-06 harmonyos  — harmonyos guard=true tol=9% width=56%
+  PASS  T-06 flyme  — flyme guard=true tol=7% width=40%
+  PASS  T-06 aosp  — aosp guard=false tol=0% width=0%
+  PASS  T-06 脏值 describe 归一  — aosp guard=false tol=0% width=0%
+== T-07 源码级：IDS 与 UI_STYLE_LABELS 七个 id 一致 ==
+  PASS  T-07 UI 标签 id 集合 == UiStyle.IDS  — labels=[hyperos, magicos, coloros, originos, harmonyos, flyme, aosp] IDS=[hyperos, magicos, coloros, originos, harmonyos, flyme, aosp]
+== T-08 源码级：App 与 Config 的归一都委托 UiStyle（防两份列表漂移）==
+  PASS  T-08a Config.normStyle 委托 UiStyle
+  PASS  T-08b AbConf.normUiStyle 委托 UiStyle
+  PASS  T-08c AbConf.UI_STYLE_IDS 复用 UiStyle.IDS
+== T-09 源码级：App 写入的 conf key == Config.parse 的 case ==
+  PASS  T-09 App 写入的 enable_* 都被 Config.parse 识别  — app=45 parse=49 未被解析=[]
+== T-10 机型自动识别（首次加载用）==
+  PASS  T-10a 魅族 → flyme  — flyme
+  PASS  T-10b 只有厂商字段也能认出
+  PASS  T-10c 小米/红米 → hyperos
+  PASS  T-10d 荣耀 → magicos
+  PASS  T-10e 一加/OPPO → coloros
+  PASS  T-10f vivo/iQOO → originos
+  PASS  T-10g 华为 → harmonyos
+  PASS  T-10h 原生/未知 → aosp
+  PASS  T-10i 全空 → aosp（JVM 下不 NPE）
+
+== 结果：47 passed, 0 failed ==
+
+==============================================
+ 3/6 全功能矩阵审计（FeatureAuditTest）
+==============================================
+== 概览 ==
+  AbState 字段 69 · conf 写入键 69 · App 读取键 52 · Hook 解析键 74
+== T-01 字段与落盘双向一致 ==
+  PASS  T-01a 每个字段都会写入 conf  — 缺写入=[]
+  PASS  T-01b 写入的字段都存在于 AbState  — 幽灵字段=[]
+== T-02 App 键 ↔ Hook 解析键 ==
+  PASS  T-02a App 读取的每个 key 都有 parse 分支  — 未识别=[]
+  PASS  T-02b App 写入的每个 key 都有 parse 分支  — 未识别=[]
+  PASS  T-02c App 读的每个 key 也会被写回（迁移键除外，值由新键持久化）  — 只读不写=[]
+  PASS  T-02c2 每个迁移键的值由同名新键写回（不丢值）  — 迁移无落点=[]
+== T-03 开关 → Hook 消费 ==
+  PASS  T-03a 每个 enable* 都有 Hook 消费  — 无消费=[]
+  PASS  T-03b 死字段例外表仍然成立（修好后须从表里删）  — 已修复仍在表中=[]
+== T-04 开关 → 界面入口 ==
+  PASS  T-04a 每个 enable* 都能在界面上找到（用户关得掉）  — 无入口=[]
+  PASS  T-04b 无入口例外表仍然成立  — 已加回入口=[]
+== T-05 功能开关行 ==
+  PASS  T-05a 同一配置字段不绑两行开关（v3.0.6 三全局开关按 App 页挂载除外）  — 违规重复=[] · 绑定 19 处 · 标题 19 行
+  PASS  T-05b 开关行绑定的字段都真实存在  — 错绑=[]
+  PASS  T-05c 开关行数量未异常减少（字面行 + 槽位行）  — 字面=19 槽位=30 行
+  PASS  T-05d 旧磁贴组件已删除（六参 + 尾随 lambda 误绑隐患连根拔掉）
+== T-06 页面与二级路由 ==
+  PASS  T-06a 底部导航 3 个 tab  — 实际=3
+  PASS  T-06b Pager 页数 == tab 数  — tab=3 pager=3
+  PASS  T-06c 存在二级入口  — 路由=[welfare, thanks, donate, credit, links, suggest]
+  PASS  T-06d 每个二级入口都有落地页（不会点出白屏）  — 断链=[]
+  PASS  T-06e 每个二级页都有标题  — 缺标题=[]
+== T-07 首页入口 ==
+  PASS  T-07a 周期时间入口移到功能区首页（仍是弹窗小窗）
+  PASS  T-07c 周期时间全 App 只有 1 处入口，旧入口已删  — 新=1
+  PASS  T-07b 名单卡片全局只有 1 处调用（1 定义 + 1 调用）
+== T-08 版本标识（识别 App 新 / Hook 旧） ==
+  PASS  T-08a Config 解析 app_ver 键
+  PASS  T-08b Hook 侧诊断输出自身版本
+  PASS  T-08c SYS 行带版本号
+  PASS  T-08d SHIFT 停止按原因分类打印
+  PASS  T-08e 不再把灭屏 / 名单命中 / 总开关都写成「总开关关闭」
+  PASS  T-08f App 增量写入带 app_ver
+  PASS  T-08g App 全量写入带 app_ver
+== T-09 总开关未开时的提示 ==
+  PASS  T-09a 总开关提示块 1 定义 + 1 调用  — 实际=2
+  PASS  T-09b 提示只在总开关关闭时出现
+  PASS  T-09c 提示上的按钮直接开总闸，不用滚下去找开关
+  PASS  T-09d 总开关排在旧版提醒之前（总闸是第一顺位原因）  — off=112157 stale=114050
+  PASS  T-09e 两条引擎的切换提示都会点名总开关
+  PASS  T-09f 「已关闭」用警示色，不再与「已开启」同色
+== T-10 开关行参数安全 / 状态栏独立开关 ==
+  PASS  T-10a 开关行用显式命名参数 onCheckedChange（无尾随 lambda 误绑空间）
+  PASS  T-10b 六参磁贴数据类 / navClick / TileGrid 已从代码层移除
+  PASS  T-10c AbState 新字段默认 true（老配置升级行为不变）
+  PASS  T-10d 通用二级页有「状态栏」开关行
+  PASS  T-10e Config 解析 enable_status_bar
+  PASS  T-10f Hook 侧字段默认 true（老配置缺失键行为不变）
+  PASS  T-10g applyHide 按开关决定隐藏还是还原状态栏
+  PASS  T-10h 关掉开关时逐个还原子容器（父 alpha 恢复不等于子恢复）
+  PASS  T-10i 开关一变立刻重画，不等整个隐藏相位结束
+  PASS  T-10j App 侧 load/save/diff 三处都带 enable_status_bar  — 次数=3
+== T-11 Hook 回调异常兜底 ==
+  PASS  T-11a 4 个 attach 回调 + 1 处定义，全部包住  — 出现=7
+  PASS  T-11b 五个 attach 回调都在（v2.7.4 新增 Flyme PhoneStatusBarView）  — 实际=5
+  PASS  T-11c hookFail 本身不抛（内部再包一层 try）
+  PASS  T-11d 失败会写 diag，下次贴日志能直接看到崩在哪一步
+== T-12 v2.6.5 界面与交互 ==
+  PASS  T-12a 首页总开关改名「防烧屏总开关」
+  PASS  T-12b 总开关描述精简为一行
+  PASS  T-12c 首页副标题改为双引擎中性文案（免 root 用户不再被劝退）
+  PASS  T-12d 通用页删除「状态栏偏移」磁贴
+  PASS  T-12e 像素微移内置常开（App 读与 Hook 解析都固定 true）
+  PASS  T-12f 周期时长点磁贴弹小窗（不是跳二级页）
+  PASS  T-12g 旧二级页路由已清理（不留进不去的死页面）
+  PASS  T-12h 适配说明卡已删除（能力边界由各 App 页承接，不再摆一张唠叨卡）
+  PASS  T-12i 功能页四入口 + 共用细节分组 + 槽位表齐全
+  PASS  T-12j 四个视频 App 各自一行入口（不再挤在一页里）
+  PASS  T-12k 关于页不再把运行方式写死成单一环境
+  PASS  T-12l 「可选 Shizuku 增强」位于 overlay 分支内
+  PASS  T-12m Shizuku 增强文案全 App 只 1 处（LSPosed 模式不展示）
+== T-13 红果左滑查看详情开关 ==
+  PASS  T-13a AbState 新增 enableDramaSwipe（默认关闭）
+  PASS  T-13b App 侧 load/save/diff 三处都带 enable_drama_swipe  — 次数=3
+  PASS  T-13c Hook 侧 Config.parse 认识 enable_drama_swipe
+  PASS  T-13d Config.parse 提交该字段
+  PASS  T-13e Hook 侧消费该开关（真隐藏，不是死开关）
+  PASS  T-13f 按文案识别引导条（含关键词）
+  PASS  T-13g 识别带位置约束（右侧中部），避免误伤别处「查看详情」按钮
+  PASS  T-13h 排除视频画面容器（不黑屏）
+  PASS  T-13i 只在红果进程收集，不影响抖音
+  PASS  T-13j 红果文案引导（左滑查看详情）仍在槽位表里
+  PASS  T-13k 槽位绑定真实字段（用户看得见开/关）
+  PASS  T-13l SCAN 诊断行输出命中数量，真机能确认识别是否成功
+== T-14 快手/B站真功能全链路（v2.6.8）==
+  PASS  T-14a 作用域含四个主包
+  PASS  T-14b 真机实证的两个渠道包已进入作用域（否则 LSPosed 不注入）
+  PASS  T-14c 常见变体（极速版/HD/概念版）一并登记，供用户勾选
+  PASS  T-14d 四条分发都接入 DouyinHook 真隐藏（复用已验证几何骨架）  — 次数=4
+  PASS  T-14e 快手/B站保留 View 树诊断探针供真机精调
+  PASS  T-14f 新分发出注入日志并标明已接入隐藏
+  PASS  T-14g 快手分支真隐藏 + 诊断并存，且不动 SystemUI 逻辑
+  PASS  T-14h B站分支真隐藏 + 诊断并存，且不动 SystemUI 逻辑
+  PASS  T-14i SystemUI 分发保持不变
+  PASS  T-14j v2.7.0 启用中的区域键全链路一致（字段/load/save/diff/default/parse/cfg/hook/ui）
+  PASS  T-14k Saver 新索引 28..37 追加在末尾（老 Bundle 不串位）
+  PASS  T-14l DouyinHook 用目标标识分派（复用几何识别，非每 App 新写阈值）
+  PASS  T-14m 直播判定与直播隐藏排除快手/B站（未标定 App 不串直播三区）
+  PASS  T-14n 红果「左滑查看详情」仍在 isDrama 门控内
+  PASS  T-14o 遮盖引擎下 Hook 整体让位（overlay 用户不误隐藏）
+  PASS  T-14p SCAN 诊断带 app= 标识，真机可区分四个进程
+  PASS  T-14q 功能页有单 App 槽位页（1 定义 + 4 调用）  — 次数=5
+  PASS  T-14r 五个功能分类各有一个二级菜单路由（通用/抖音/红果/快手/B站）
+  PASS  T-14s overlay 引擎下整页磁贴置灰（不放假开关）
+  PASS  T-14t 子页首行说明写明跨 App 统一命名
+  PASS  T-14u 探针只读，不修改任何 View 属性（零隐藏）
+  PASS  T-14v 探针受诊断日志开关控制，关闭时零开销
+  PASS  T-14w 全链路异常兜底，异常不冒到宿主主线程  — catch 数=13
+  PASS  T-14x 版本号不低于 vc38 / 2.7.5（单调升，升版无需改测试）
+  PASS  T-14y 模块描述如实写明已支持快手/B站（libxposed 走 android:description）
+== T-15 v2.6.9 真机反馈修复 ==
+  PASS  T-15a 隐藏前有内容安全校验（v2.7.0 升级为按区域形状限定）
+  PASS  T-15b 安全校验 = 视频画面排除 + 形状限定（v2.6.9 误杀源 countDescendants 已删）
+  PASS  T-15c 视频 App 五区 + 加号都走安全隐藏  — 次数=11
+  PASS  T-15d 安全校验只对视频 App 生效（抖音 / 红果行为不变）
+  PASS  T-15e 底部中央「+」有专用收集器
+  PASS  T-15f 加号命中数进诊断，真机可验证
+  PASS  T-15g App 内隐藏补齐白名单 / 总开关 / 引擎豁免
+  PASS  T-15h 直播特征页整页跳过 App 内区域隐藏
+  PASS  T-15i 加号归入底部开关，关掉立即恢复
+  PASS  T-15j 直播判定只在 rescan 提交一次
+  PASS  T-15k 版本号不低于 vc38 / 2.7.5（单调升，升版无需改测试）
+== T-16 v2.7.0 正式版 ==
+  PASS  T-16a 共用开关字段已删除（快手 / B站配置完全独立）
+  PASS  T-16b 旧共用键仅作新键缺失时的迁移兜底（老用户升级行为不变）
+  PASS  T-16c Hook 按 App 分派各自开关（快手 / B站 都是四区，v3.4.43 解禁 B站）
+  PASS  T-16d 快手 / B站 槽位各自独立声明（Hook 侧仍按 App 分派）
+  PASS  T-16e 张载四句 + 为人民服务已展示在三个页面标题旁
+  PASS  T-16f 护眼防烧屏核心价值观入首页与关于页
+  PASS  T-16g 落盘只写新键，不再写旧共用键
+  PASS  T-16h 六处隐藏调用仍全部走安全校验  — 次数=11
+  PASS  T-16i 角落按钮按小控件形状限定（大块内容容器不误伤）
+== T-17 v2.7.1 新旧配置迁移回弹修复 ==
+  PASS  T-17a App 迁移规则为新键存在即优先，不再使用新值 OR 旧值
+  PASS  T-17b 仍在用的区域键全部使用同一迁移优先级
+  PASS  T-17c 根除旧值 1 让新开关无法关闭的 OR 读取
+  PASS  T-17d Hook 解析记录本次快照实际包含的键
+  PASS  T-17e Hook 八个独立键存在时均忽略旧共用键
+  PASS  T-17f 版本号不低于 vc38 / 2.7.5（单调升，升版无需改测试）
+== T-18 v2.7.2 快手右侧列 / 角落按钮 / 直播全暂停 ==
+  PASS  T-18a 右侧互动列高度上限放宽到 50%（整列与单按钮都能过）
+  PASS  T-18b 旧 25% 高度阈值已移除（真机快手右侧失效的直接原因）
+  PASS  T-18b1 右侧列子项数下限对视频 App 降到 2（分享按钮会折叠）
+  PASS  T-18b3 贴右缘兜底收集不再被 ImageView 硬门槛排除
+  PASS  T-18c 新增与绘制方式无关的图标信号判定
+  PASS  T-18d 右上搜索、左上三横线、右侧列、贴右缘兜底四处都接受图标信号  — 次数=4
+  PASS  T-18e 图标信号覆盖无障碍描述与小尺寸可点击控件
+  PASS  T-18f 角落按钮不再被 ImageView 硬门槛整块排除
+  PASS  T-18g 新增直播间暂停状态
+  PASS  T-18h 直播间判定改为双结构闸（底部输入条 + 无首页 Tab）
+  PASS  T-18i 暂停状态按包名与时间戳发布给 SystemUI
+  PASS  T-18j 让位判定先于任何开关 OR 条件（直播页整页恢复）
+  PASS  T-18k 周期入口整页让位，布局监听入口按总闸分流，两处都不漏直播  — tick=1 hook=1
+  PASS  T-18l 直播文案特征统一计算并 1.5 秒节流（含红果，省 IO）
+  PASS  T-18m SCAN 诊断输出 pause 字段（真机可直接核对）
+  PASS  T-18n SystemUI 只读内存缓存，包名不匹配即视为无信号
+  PASS  T-18o 直播暂停与名单豁免同级（状态栏导航栏同步恢复）
+  PASS  T-18p 系统栏心跳日志输出 lp 字段
+  PASS  T-18q 像素偏移停止原因可区分直播暂停
+  PASS  T-18r 暂停信号 15 秒过期（宿主异常退出不会永久停摆）
+  PASS  T-18s 暂停状态不写入用户配置（退出直播后原开关自然继续）
+  PASS  T-18t 版本号不低于 vc38 / 2.7.5（单调升，升版无需改测试）
+== T-19 v2.7.3 周期循环存活 / 主线程零 IO ==
+  PASS  T-19a 抖音进程登记本轮是否已排调度
+  PASS  T-19b SystemUI 进程同样登记
+  PASS  T-19c 抖音所有调度统一走 scheduleCycle（含兜底）  — 次数=8
+  PASS  T-19d SystemUI 所有调度统一走 scheduleCycle  — 次数=8
+  PASS  T-19e 抖音不再有绕过登记的直接调度  — 次数=1
+  PASS  T-19f SystemUI 不再有绕过登记的直接调度  — 次数=1
+  PASS  T-19g 抖音 tick 异常后由 finally 兜底重排（本轮根因修复）
+  PASS  T-19h SystemUI tick 异常后同样兜底重排
+  PASS  T-19i 退出直播即时解除暂停（含输入条结构闸，不依赖 2 秒节流重扫）
+  PASS  T-19j 单个区域隐藏失败不中断整轮
+  PASS  T-19k 单个区域恢复失败不中断整轮
+  PASS  T-19l 暂停信号不再走 su 兜底（宿主进程未授权，主线程会卡死）
+  PASS  T-19m 信号读写放到后台守护线程
+  PASS  T-19n SystemUI 只读内存缓存，主线程零 IO
+  PASS  T-19o 共享路径写不进去就停止重试，不每 5 秒空转
+  PASS  T-19p 直播暂停改用「底部输入条 + 无首页 Tab」双结构闸
+  PASS  T-19q 整体暂停既不由 strongCorner、也不由文案单独成立（普通页不会误入）
+  PASS  T-19r 进入需连续命中、解除只需一次不命中（退出即时恢复）
+== T-20 v2.7.4 Flyme 适配与视图自愈 ==
+  PASS  T-20a UiStyle 新增 flyme id
+  PASS  T-20b IDS 含 flyme 且顺序与 UI 标签一致
+  PASS  T-20c Flyme 避让中置（环形电池 / 挖孔）
+  PASS  T-20d 首次加载按机型识别（魅族 → flyme）
+  PASS  T-20e 首页适配按钮有 Flyme 入口
+  PASS  T-20f App 侧把 Build 字段交给 detect
+  PASS  T-20g Hook 侧按厂商判定 Flyme
+  PASS  T-20h Flyme 优先整条 status_bar（时钟 mz_clock 不在 contents 里）
+  PASS  T-20i Flyme 状态栏本体有独立 attach 钩子
+  PASS  T-20j 窗口被重建后自动重抓（不再永久失效）
+  PASS  T-20k 注入较晚时枚举窗口根兜底
+  PASS  T-20l 通知区按路径逐层保留（嵌套通知不再被一起隐藏）
+  PASS  T-20m 只记录我们改过的子视图
+  PASS  T-20n 恢复时只点亮自己改过的视图（不覆盖 ROM 的 alpha）
+  PASS  T-20o 感谢名单新增酷安 / 心之所及
+  PASS  T-20p 模块描述如实写明已适配 Flyme（描述已迁到 strings.xml）
+== T-21 v2.7.4 全面体检修复 ==
+  PASS  T-21a 加载窗口内的点击按增量记录，不再整份回写默认值
+  PASS  T-21b 加载完成后在磁盘状态上重放增量
+  PASS  T-21c 名单文本与 Hook 侧同一套归一规则
+  PASS  T-21d 只写归一后的名单（结尾逗号 / 换行不进 conf）
+  PASS  T-21e 保存后不把输入框里的名单文本吞掉
+  PASS  T-21f 遮盖周期方向修正（盖 hideSec、露 showSec）
+  PASS  T-21g 遮盖引擎认「状态栏」独立开关（与 Hook 语义一致）
+  PASS  T-21h 覆盖层被移除 / 首次失败后自动重建
+  PASS  T-21i 旋转重算前复位旧尺寸与导航栏方向
+== T-22 v2.7.5 功耗专项 ==
+  PASS  T-22a 预取线程改为自适应间隔（不再固定 1.5 秒）
+  PASS  T-22b 灭屏 60 秒 / 稳定 20 秒两档
+  PASS  T-22c 屏幕状态由 Controller 同步给预取线程
+  PASS  T-22d 用 wait/notify 而非 sleep，亮屏能立刻唤醒
+  PASS  T-22e reload 节流 700 → 1200ms
+  PASS  T-22f su 兜底 30 秒 → 5 分钟（fork 代价高）
+  PASS  T-22g tick 里同步屏幕状态
+  PASS  T-22h 灭屏快路径：先于前台包查询返回，5 秒一轮
+  PASS  T-22i ActivityTaskManager 的 Class/Service 缓存复用
+  PASS  T-22j 前台包结果 6 秒内复用（v3.4.35 由 3 秒放宽，两轮 tick 才打一次 binder）
+  PASS  T-22k 诊断日志：变化即记 + 5 分钟心跳（v3.4.34 由 60s 放宽，SYS 曾占满上传预算）；签名不含每轮都变的视图字段
+  PASS  T-22l PowerManager 的 Method 缓存（不再每轮 getMethod）
+  PASS  T-22m 遮盖步进 200ms → 1000ms
+  PASS  T-22n 空转 5 秒，step 返回下一帧间隔
+  PASS  T-22o 不需要画时滞回 3 秒再撤窗（不保留全屏覆盖层，也不秒级增删）
+  PASS  T-22p 遮盖矩形没变就不重绘
+  PASS  T-22q 预览立刻插一帧（不白等 1 秒）
+  PASS  T-22r 切前台立刻响应一次，其余时间空转
+  PASS  T-22s 直播信号回源 1 秒 → 3 秒
+  PASS  T-22u 文件通道读不到时退避 15 秒（不再每轮 stat）
+  PASS  T-22t 系统栏整体不可见时才跳过像素位移（窗口仍可见则继续推进）
+== T-23 列表化与功能建议 ==
+  PASS  T-23a 功能页改为路由式列表（点行进二级菜单）
+  PASS  T-23b 功能页 5 个入口（通用 + 四个视频 App）  — 出现=5
+  PASS  T-23c 五个分组都有落地页（不会点出白屏）  — 落地=5
+  PASS  T-23d 关于页新增「功能建议」入口 / 标题 / 落地页
+  PASS  T-23e GitHub 提交按钮指向新建 Issue 页
+  PASS  T-23f 按钮预填标题标签与正文模板（含模块版本）
+  PASS  T-23g 建议页有可见的提交按钮
+  PASS  T-23h 每个视频 App 页都有遮盖引擎能力提示（单页共用一处文案）  — 出现=1
+  PASS  T-23i App 内控件开关在遮盖引擎下统一置灰（不再放假开关）  — 置灰=2
+  PASS  T-23j 功能与首页入口二级页（v3.0.12）均带保存状态反馈
+  PASS  T-23k 系统返回键先回二级页（含新增页）
+  PASS  T-23l 旧横向 tab 状态已删除（不再与 Pager 抢滑动手势）
+== T-24 ColorOS 15 视图识别修复 ==
+  PASS  T-24a 状态栏容器从整棵窗口树按根查找（不再只查图标自己）
+  PASS  T-24b 删除「退化用 attach 的 View 本身」——抓单个图标的根因
+  PASS  T-24c 图标 / 绑定项类名显式排除（SingleBindableStatusBarIconView）
+  PASS  T-24d statusView 合格性用几何判据（不靠类名误杀合法容器）
+  PASS  T-24e 抓错对象可自愈丢弃重抓（旧引用是图标时不再空转一整晚）
+  PASS  T-24f 厂商把 id 全改名时按几何兜底找横贯全屏的状态栏
+  PASS  T-24g 诊断行带 statusView 合格标记（sv= 之外再给一个判定）
+  PASS  T-24h 候选 id 不含局部区域（避免只抓半条栏继续烧时钟）
+  PASS  T-24i 窗口重扫不再靠类名猜，改用容器查找
+  PASS  T-24j 遮盖引擎状态写入用户可导出的 antiburn.log（消除排障盲区）
+  PASS  T-24k 服务连接 / 覆盖层被系统拒 / 销毁三节点都落盘
+  PASS  T-24l 一条日志说清遮盖为何没生效（名单/引擎/前台/总闸逐项）
+  PASS  T-24m 状态签名 + 30s 心跳节流，不每帧写盘
+  PASS  T-24n 版本号 vc42 / 2.7.9
+== T-25 v2.8.0 变体适配 / 应用内链路可观测 ==
+  PASS  T-25a VideoApps 单一真源定义四类目标应用
+  PASS  T-25b 前缀匹配覆盖渠道包/极速版/HD/概念版（.mobile、com.bilibili.app.in）
+  PASS  T-25c label() 供诊断/探针复用，避免各处再硬编码字符串
+  PASS  T-25d XposedInit 分发改用 VideoApps.of 单一真源
+  PASS  T-25e 四类应用各一路分发  — 次数=4
+  PASS  T-25f 分发处已无精确 equals 包名（变体不再被漏掉）
+  PASS  T-25g DouyinHook 用同一真源判定，B站变体不再掉进抖音分支
+  PASS  T-25h diagForce 跳过 su 10s 节流，注入日志不再被吞
+  PASS  T-25i 视频进程注入 + 周期状态都无条件落盘
+  PASS  T-25j HOOK 状态签名 + 30s 心跳节流，不刷屏
+  PASS  T-25k 一条 HOOK 日志说清 引擎/名单/开关/几何命中数/隐藏相位
+  PASS  T-25l 注入日志带真实包名，可直接核对渠道包是否命中
+  PASS  T-25m 版本号 vc43 / 2.8.0
+  PASS  T-25n LivePause 直播暂停也复用单一真源，且只放行抖音/红果（不误扩快手/B站）
+== T-26 无障碍服务稳定性 / 崩溃可观测 ==
+  PASS  T-26a 日志直写失败时 su 兜底改后台单线程，主线程零阻塞
+  PASS  T-26b config() 读盘改 ensureMirror，不再在主线程 tick 触发 su
+  PASS  T-26c 六个生命周期回调 + step/postDelayed 全部异常兜底并落盘  — guard=7
+  PASS  T-26d 窗口增删滞回 3 秒，消除 ColorOS 高频 add/removeViewImmediate
+  PASS  T-26e 诊断打印真实引擎值（不再把 lsposed 显示成 other）
+  PASS  T-26f 全局 UEH 把崩溃与 Caused by 完整堆栈写进可导出日志
+  PASS  T-26g 崩溃另存应用内部目录，下次启动回放到主日志（目录不可写也不丢）
+  PASS  T-26h 崩溃交回系统默认处理，不吞异常导致僵死 ANR
+  PASS  T-26i 版本号 vc44 / 2.8.1
+== T-27 v2.8.2 应用内区域兜底 / 日志自检 ==
+  PASS  T-27a 应用内遮盖默认开（仅无障碍 overlay 引擎生效）
+  PASS  T-27a2 旧配置里残留的 =1 不再生效
+  PASS  T-27b 按前台包名识别目标 App，不注入目标进程也能画
+  PASS  T-27c 系统栏与应用内区域分开判，LSPosed 引擎下兜底仍生效
+  PASS  T-27d 应用内矩形按右侧列/顶部/底部/角落计算并绘制
+  PASS  T-27e 覆盖层不吃触摸，点赞评论照常可点
+  PASS  T-27f 导出日志追加 SELF 注入自检汇总
+  PASS  T-27g SELF 能明确给出「LSPosed 未注入」结论
+  PASS  T-27h 注入时写 SCOPE 提示，su 失败时经 Provider 回传日志
+  PASS  T-27i ConfigProvider 提供带 token 校验的日志代写通道
+  PASS  T-27j CONF apply 补齐各 App 分区开关位串
+  PASS  T-27l MASK 诊断行输出前台 App、区域位与兜底状态
+  PASS  T-27k 版本号升到 vc45 / 2.8.2
+== T-28 v2.8.3 SystemUI 代理遮盖 ==
+  PASS  T-28a 覆盖层优先 2038，失败退 2003（老 ROM 兜底）
+  PASS  T-28b 覆盖层不吃触摸，点赞收藏评论照常可点
+  PASS  T-28c 加窗失败即熔断本进程，绝不反复抛异常拖崩 SystemUI
+  PASS  T-28d 提供撤窗通道，切引擎/关开关时能收回
+  PASS  T-28e 相位切换 / 暂停 / 灭屏三处都刷新覆盖层
+  PASS  T-28f 覆盖层单独熔断，异常不影响状态栏隐藏与像素偏移
+  PASS  T-28g 区域几何只有一份，两条通道共用
+  PASS  T-28h 右侧列 / 顶部 / 底部比例与 v3.2.5 标定一致（80 / 28 / 86）
+  PASS  T-28i 四区掩码：全关回退 R+T+B，不全猜
+  PASS  T-28j enable_sys_overlay 默认关，旧配置残留值不生效
+  PASS  T-28k SELF 改走 su 追加，不再因分区存储静默失败
+  PASS  T-28l 启动写 A11Y 自检，服务没开能直接从日志看出来
+  PASS  T-28m OVL 诊断行带 app/areas/type
+  PASS  T-28o 有 root 时直接启用本应用无障碍服务，不用用户手动去设置
+  PASS  T-28p 启用时并入已有服务列表，不覆盖别的应用、不写进 null
+  PASS  T-28n 版本号升到 vc46 / 2.8.3
+== T-29 v2.8.4 位置微移 ==
+  PASS  T-29a 固定控件用 translation 微移，不再 setAlpha(0) 隐藏
+  PASS  T-29b 九宫格绕圈，每 8 秒换一格
+  PASS  T-29c 提供归零通道
+  PASS  T-29d 直播三区一律 resetShift 还原（实际 3 处）
+  PASS  T-29e 应用路径里不再有透明隐藏调用
+  PASS  T-29f 关开关/退直播后位置必须归零
+  PASS  T-29g 作用域自检改用系统 SQLiteDatabase，不再依赖设备上的 sqlite3
+  PASS  T-29h 只读诊断，不往 modules_config.db 写任何行
+  PASS  T-29i 版本号升到 vc47 / 2.8.4
+== T-30 v2.8.5 作用域自检与 id 锚点 ==
+  PASS  T-30a 配置库经 base64 由本进程落盘（自建文件才带 app_data_file 标签）
+  PASS  T-30b 用系统 SQLiteDatabase 读库，无需 sqlite3 二进制
+  PASS  T-30c modules 表列名按 pragma 现查，兼容各版 LSPosed
+  PASS  T-30d 用设备真实安装包名与作用域精确比对，不做前缀猜测
+  PASS  T-30e 无 root / 模块未启用都有明确结论，不静默失败
+  PASS  T-30f 按资源名取 id 并缓存，不写死会变的 id 数值
+  PASS  T-30g B站 底部导航 / 顶部栏按真实 id 名锚定
+  PASS  T-30h id 锚点只对 B站 开（抖音/红果/快手 资源名已混淆）
+  PASS  T-30i 通用页有作用域自检入口并能跳转 LSPosed 管理器
+  PASS  T-30j 删掉「无障碍按比例遮盖」这类已不成立的承诺
+  PASS  T-30k 版本号升到 vc48 / 2.8.5
+== T-31 v2.8.6→v3.0.16 应用内遮盖通道 ==
+  PASS  T-31a 编译期总闸已移除（配置可正常开关）
+  PASS  T-31b appRects 不再被常量门拦截
+  PASS  T-31c Cfg.appAreaOn 默认开（缺键时开箱可用）
+  PASS  T-31d config() 不再无条件强关（改由引擎判定）
+  PASS  T-31e 应用内遮盖仅无障碍（overlay）引擎生效，LSPosed 不铺黑
+  PASS  T-31f 无可画区域时连旧矩形一起清，避免退出 App 后残留
+  PASS  T-31g 读配置走真实开关（缺键默认开），SystemUI 覆盖层仍关
+  PASS  T-31h UI 状态默认开（仅 overlay 引擎生效）
+  PASS  T-31i Bundle 恢复路径与应用默认一致
+  PASS  T-31j 移除「预览 5 秒」入口（点了就是整屏黑块）
+  PASS  T-31j 自检改用 base64 拉库，绕开 SELinux 标签
+  PASS  T-31k 版本号升到 vc49 / 2.8.6
+== T-32 注入探针与 LSPosed 日志回读 ==
+  PASS  T-32a 入口探针打在 VideoApps.of 之前（探针自身不依赖任何业务类）
+  PASS  T-32b 探针写日志失败也不能挡住主流程
+  PASS  T-32c 自检回读 LSPosed 自身日志，作用域齐了也能看出框架侧问题
+  PASS  T-32d 版本号升到 vc50 / 2.8.7
+== T-33 自检采用 READWRITE + 注入证据前置 ==
+  PASS  T-33a 不再用 OPEN_READONLY 打开 WAL 库（会 CANTOPEN）
+  PASS  T-33b 改用 OPEN_READWRITE 打开副本，SQLite 才能建 -shm、重放 WAL
+  PASS  T-33c 打开动作收敛到 open()，失败可回退
+  PASS  T-33d 回退时删掉搬来的 WAL/SHM 再试一次
+  PASS  T-33e 失败时报异常 message 与副本字节数，不再只给类名
+  PASS  T-33f 自检第一段就给 ENTER 命中证据
+  PASS  T-33g 命中目标包时标 OK，一眼看出注入通没通
+  PASS  T-33h SELF 行输出 enter= 摘要
+  PASS  T-33i app_overlay 恒 0，不再读镜像历史值自相矛盾
+  PASS  T-33j 移除 overlayOn 旧逻辑（它的 true 默认值误导过排查）
+  PASS  T-33k hook=NONE 文案不再指向已拆除的兜底通道
+  PASS  T-33l 日志读取收敛成 readAllLogs()，SELF 与自检共用
+  PASS  T-33n 读不到作用域时仍列出设备上装的目标 App，用户可照单勾选
+  PASS  T-33m 版本号升到 vc51 / 2.8.8
+== T-34 周期真隐藏与面积保险 ==
+  PASS  T-34a hideSafe 回到真隐藏（transparentDeep）
+  PASS  T-34b hideSafe 不再走位置微移
+  PASS  T-34c 面积保险方法存在
+  PASS  T-34d 面积阈值宽高双 45%（宽 100%/高 8% 的底部导航不会被误伤）
+  PASS  T-34e 保险接在隐藏前，命中即放弃隐藏
+  PASS  T-34f 新增相位时间戳，用于周期切换
+  PASS  T-34g 隐藏 / 显示时长仍读用户配置（周期时长设置有效）
+  PASS  T-34h 进入隐藏相位时记时间戳
+  PASS  T-34i 到点恢复显示并记时间戳
+  PASS  T-34j shiftDeep 只剩定义，不再被调用（引用=1）
+  PASS  T-34k 左滑引导条一并走真隐藏
+  PASS  T-34l 版本号升到 vc52 / 2.9.0
+== T-35 直播间三区真隐藏 / 名单不再否决 / 注入可见 ==
+  PASS  T-35a 直播间只在开关关掉时整页让位（不再无条件 showAll）
+  PASS  T-35b 新增直播间三区隐藏入口
+  PASS  T-35c 三区分别按本来的区域标签过已有形状白名单（v2.9.5）
+  PASS  T-35d 布局监听入口按总闸分流：开则三区，关则整页恢复
+  PASS  T-35e 快手 / B站 的 App 内区域不再被系统栏名单二次否决（与抖音红果一致）
+  PASS  T-35f 注入关键行不再看 su 退出码，一律经 Provider 回传（suOk 恒真的黑洞）
+  PASS  T-35g 普通行回传有节流，不刷屏
+  PASS  T-35h 收到注入行时记时间戳，供首页直接展示
+  PASS  T-35i 首页可读最近一次注入时间
+  PASS  T-35j 首页新增注入状态卡（四个 App 一屏可见）
+  PASS  T-35k 一键打开四个 App 的区域开关（默认全关是最常见的「没反应」）
+  PASS  T-35l 用户可见文案与 v2.9.0 的真隐藏同步，不再写「位置微移」
+  PASS  T-35m 版本号至少 vc53 / 2.9.1（后续版本继续叠加）
+== T-36 直播间隔离 / B站单区 / 悬浮球自保 ==
+  PASS  T-36a v2.9.4 直播间隐藏通道已启用（普通页由输入条结构闸隔离）
+  PASS  T-36b 判定成立即整页恢复并结束本轮（不再按普通页规则藏直播页）
+  PASS  T-36c 直播不再参与「是否有区域可藏」的判定（不占普通页相位）
+  PASS  T-36d 断闸或关开关时 hideLiveAreas 整页恢复，一个控件都不碰
+  PASS  T-36e B站 顶部 / 底部 / 角落三项在 Hook 侧接回各自开关（v3.4.43 解禁）
+  PASS  T-36f Config 加载时按配置回写 B站 三项（不再强制归零）
+  PASS  T-36g B站 四区槽位齐全（右侧列 / 顶部栏 / 底部栏 / 角落）
+  PASS  T-36h 读盘按各自键迁移（缺键回落老共用键），不再清零
+  PASS  T-36i 保存路径写回 B站 三项（不再被读盘归零吃掉）
+== T-114 四 App 区域矩阵 ==
+  PASS  T-114-A1 抖音 8 个槽位
+  PASS  T-114-A2 快手 7 个槽位（含静音喇叭）
+  PASS  T-114-A3 红果 8 个槽位（含底栏与静音）
+  PASS  T-114-A4 B站 5 个槽位（右侧 / 顶 / 底 / 角落 / 静音）
+  PASS  T-114-A5 四个相关字段都在 Config 里
+  PASS  T-114-A6 四个字段都有 Hook 消费（不存在「字段在、Hook 恒 false」）
+  PASS  T-114-A7 区域探针与 REGION MISS 自检都在（缺口可观测）
+== T-115 稳定性与功耗 ==
+  PASS  T-115-A1 槽位渲染支持总开关门控（主开关关时置灰）
+  PASS  T-115-A2 两个调用点都传总开关（分区页 + 共用页）
+  PASS  T-115-A3 主开关关时每进程落一句 STATUS OFF（不受诊断开关影响）
+  PASS  T-115-A4 只读探针与扫描摘要受诊断开关门控（共 7 处）
+  PASS  T-115-A5 全树扫描耗时监控（主线程卡顿可查）
+  PASS  T-115-A6 连续异常熔断并退避 15 秒
+  PASS  T-115-A7 灭屏降频到 5 秒一轮
+  PASS  T-115-A8 总开关关 / 灭屏时跳过的入口齐全（tick / rescan / 隐藏）
+== T-116 国际版 B站 适配 ==
+  PASS  T-116-A1 注入证据包表覆盖国际版（app.* / intl）
+  PASS  T-116-A2 抖音渠道包 / 快手极速版 / 红果国内版一并补进证据表
+  PASS  T-116-A3 注入状态改前缀比对，不再精确 equals
+  PASS  T-116-A4 首页「已注入」包表补国际版 / HD
+  PASS  T-116-A5 底栏判定加国际版英文词表
+  PASS  T-116-A6 英文词大小写无关，阈值同为 3
+  PASS  T-116-A7 推荐作用域声明国际版主包
+  PASS  T-116-A8 已安装目标少于 2 个时补 pm list，避免把「只认出 1 个」当结论
+== T-117 注入可诊断性 ==
+  PASS  T-117-A1 作用域已勾但无加载记录时落 NOTINJECT（id 108 的直接缺口）
+  PASS  T-117-A2 日志读不出任何包时不判定，避免各机型误报
+  PASS  T-117-A3 作用域快照暴露给 UI，区分「没勾」与「勾了没重启」
+  PASS  T-117-A4 注入状态按作用域分档显示，不再一律「未检测到」
+  PASS  T-117-A5 文案讲清 am kill 的边界（旧文案承诺「重新打开就会重新注入」）
+  PASS  T-117-A6 SelfReload 两次载入失败各自留痕（旧版整段静默）
+  PASS  T-117-A7 KILL 日志写明前台进程不会被清
+== T-118 状态栏图标细分 ==
+  PASS  T-118-A1 status_notify_hide 读写齐全
+  PASS  T-118-A2 缺键默认关：老用户升级后通知图标照旧保留
+  PASS  T-118-A3 UI 状态与 Parcel 索引 56 接线（不挪旧索引）
+  PASS  T-118-A4 开关文案直接说清会藏掉什么、留下什么
+  PASS  T-118-A5 状态小图标词表覆盖静音/勿扰/闹钟/耳机/蓝牙/定位
+  PASS  T-118-A6 状态小图标不受中间「通知保留带」限制（HyperOS 4 的漏点）
+  PASS  T-118-A7 通知图标全藏走「除横幅外全透明」，横幅仍豁免
+  PASS  T-118-A8 状态栏结构快照走 diagForce（诊断日志关着也能拿到证据）
+== T-119 锁屏可见性与日志降频 ==
+  PASS  T-119-A1 常驻通知渠道锁定屏不显示（渠道级）
+  PASS  T-119-A2 通知体也带 SECRET（个别 ROM 只认 Builder 一侧）
+  PASS  T-119-A3 老渠道按锁屏可见性判断重建（渠道属性不能原地改）
+  PASS  T-119-A4 重要性仍留 HIGH：降级会被 SystemUI 过滤、上不了焦点岛
+  PASS  T-119-A5 「守护已停止」提醒同样锁屏不显示
+  PASS  T-119-A6 HOOK 行判重改用稳定键（rgeo/l3/rrej 不再触发写盘）
+  PASS  T-119-A7 落盘行仍保留几何与三区字段（诊断信息不丢，只降频）
+== T-120 超级岛按需占用 ==
+  PASS  T-120-A1 上岛窗口 10 分钟（退出视频 App 后自动退场）
+  PASS  T-120-A2 只有确实在保护才挂焦点参数（待命不占岛）
+  PASS  T-120-A3 到期检查：还在保护就续期，否则主动摘岛
+  PASS  T-120-A4 状态翻转绕过 30 分钟节流（摘岛不必等半小时）
+  PASS  T-120-A5 开关文案如实说明占用条件与退场时间
+== T-121 适配 HyperLight ==
+  PASS  T-121-A1 玻璃层判据：类名带 glass/blur/frost/scrim 或铺满九成宽度
+  PASS  T-121-A2 三处逐叶透明路径（dimLeaves / 除通知 / 除横幅）全部先过玻璃层  — hits=4
+  PASS  T-121-A3 玻璃判定在透明之前（顺序反了等于没判）  — glass=77817 alpha=78511
+  PASS  T-121-A4 GLASS 诊断行：跳过数 + HyperLight 痕迹，5 分钟一条
+  PASS  T-121-A5 兼容名单收录 HyperLight 并写明同进程分工
+== T-122 深色跟随 ==
+  PASS  T-122-A1 开关落 Config（缺键按 true，conf 键 eye_dark_follow）
+  PASS  T-122-A2 状态 57 项 + 序列化 + 差异检测 + restore 全链路
+  PASS  T-122-A3 只对非 SystemUI 的注入进程挂载（SystemUI 无 AppCompat 链）
+  PASS  T-122-A4 跟随系统双向：深色强制 YES，浅色交还 FOLLOW_SYSTEM
+  PASS  T-122-A5 两档手段就位：AppCompat 默认夜间模式 + WebView 算法变暗
+== T-123 自换代码修复 ==
+  PASS  T-123-A1 入口显式 loadClass 定向加载（否决 Class.forName 的 native 快路径）
+  PASS  T-123-A2 两处预检（原 APK / 缓存副本）都走 resolveEntry，旧写法清零
+  PASS  T-123-A3 provider 失败退回 sourceDir 直读（Unknown authority 兜底）
+  PASS  T-123-A4 SelfDexLoader 命中计数进失败日志（ldc=0 即又被 native 绕过）
+  PASS  T-123-A5 缓存副本写完立刻转只读（Android 14+ 拒载可写 dex）
+  PASS  T-36j 悬浮球打标记并置顶（不会被当成右侧按钮列藏掉 / 盖住）
+  PASS  T-36k hideSafe 入口直接跳过模块自己的悬浮层
+  PASS  T-36l hideSafe 与 transparentDeep 都跳过悬浮层（双保险，引用=15）
+  PASS  T-36m 诊断行带 ball= / fs= / lrh=，球没出来能一眼定位
+  PASS  T-36n 版本号升到 vc54 / 2.9.2
+  PASS  T-36o 文案判定不再认单独的「直播」tab（普通推荐页被误判的根因）
+  PASS  T-36p 暂停必须「底部有输入条 且 没有首页 Tab」，双结构闸压过文案
+== T-37 快手右侧列四处否决点 ==
+  PASS  T-37a 22% 高度硬上限已删除（它把整列 25%~45% 全部否决）
+  PASS  T-37b 整列按「窄」而不是「矮」放行（宽度才是按钮列与内容卡片的区别）
+  PASS  T-37c 高度上限放到 50%，覆盖抖音式 6 按钮长列
+  PASS  T-37d 新增「底部主 Tab 栏」结构判定
+  PASS  T-37e 直播判定必须过结构闸（推荐流文案提到「直播间」不再整页停摆）
+  PASS  T-37f 本轮收不到先给 3 轮宽限，超时才清空（抖动不再抽搐）
+  PASS  T-37g 诊断行带 rrej=，能区分「没收到」与「收到了被形状否决」
+  PASS  T-37h 右缘图标列兜底收集器仍在（整宽浮层结构下的唯一入口）
+  PASS  T-37j 新增旧视图释放器（丢弃前先恢复）
+  PASS  T-37k 右侧列表替换与宽限淘汰两条路径都先恢复
+  PASS  T-37l 底部列表替换同样先恢复
+  PASS  T-37m 顶部栏 / 右上 / 左上被替换时也恢复（共 9 处）
+  PASS  T-37i 版本号升到 vc55 / 2.9.3
+== T-38 日志黑洞修复 / 直播间硬闸 / 感谢名单 ==
+  PASS  T-38a 注入进程日志改写 App 私有 files 目录（分区存储不再拦）
+  PASS  T-38b 不再直写 /sdcard/Android 下不可写的 LOG_FILE
+  PASS  T-38c exportLogs 把私有镜像一起 cat 进用户可见日志
+  PASS  T-38d 直播间隐藏通道启用
+  PASS  T-38e 新增「底部输入条」硬结构闸（普通视频页无输入框）
+  PASS  T-38f 暂停判定必须同时过「无首页 Tab」与「输入条 / 文案」
+  PASS  T-38g 直播页有自己的进入隐藏窗口条件（否则三区永不执行）
+  PASS  T-38h 直播间候选四道排除：输入 / 弹幕 / 画面 / 形状白名单一律不碰
+  PASS  T-38i 三区全空才兜底，且候选按区域语义过门禁（v2.9.5）
+  PASS  T-38i2 底部候选只来自直播三区，兜底不碰输入条 / 弹幕区
+  PASS  T-38j 诊断行带 lin / l3 / lhid，能定位直播卡在哪一层
+  PASS  T-38k 抖音「直播间外框」槽位仍在（可关）
+  PASS  T-38l 感谢名单新增 @bzm123123（ColorOS 15 测试）
+  PASS  T-38m 版本号升到 vc56 / 2.9.4
+== T-39 直播候选按区域收紧 / 日志回传不再被直写短路 ==
+  PASS  T-39a 候选不再统一用 "live" 落到小控件分支（否则顶栏 / 礼物列全灭）
+  PASS  T-39b 直播候选复用已有 safeToHide，未新增阈值 / 开关
+  PASS  T-39c 保留三区全空兜底，避免 ColorOS 上「完全没反应」
+  PASS  T-39d 兜底不碰 bottomList（输入条 / 弹幕区）
+  PASS  T-39e writeNow 用 directOk 标记直写结果，不再提前 return
+  PASS  T-39f providerLog 位于直写兜底块之后、无条件执行（不再被旁路）
+  PASS  T-39g su 兜底只在直写失败时跑，回传仍保留 5 秒节流
+  PASS  T-39h 版本号升到 vc57 / 2.9.5
+== T-40 红果付费弹窗常驻隐藏 / 事件驱动 / 强词下沉 / 零误伤 ==
+  PASS  T-40a 编译期常量默认开 + 独立 View 列表（一键回退：常量改 false）
+  PASS  T-40b 隐藏走已有 hideSafe 出口、恢复复用已有 releaseAll（对称不留永久 INVISIBLE）
+  PASS  T-40c 按截图实有文案识别（弱词），经已有 normText 归一化
+  PASS  T-40d 强特征词门槛（避免推荐卡片/活动横幅误命中）
+  PASS  T-40e 事件驱动三处调用点：onResume / onGlobalLayout / tick
+  PASS  T-40f 周期调度调用点仍只有 rescan 一处（DPH 靠事件驱动，未新增 startCycle 调用）
+  PASS  T-40g 非红果进程首分支直返并恢复（抖音/快手/B站/SystemUI 零影响、零 DPH 日志）
+  PASS  T-40h R5 强词下沉到候选子树、被拒候选单独计数（不再整屏放行）
+  PASS  T-40i 整屏放行闸 dphHasStrong 已彻底删除（同屏弱词横幅不会被误藏）
+  PASS  T-40j 尺寸安全上限收紧到 55%（R2 最内层合格容器，宁可漏藏不误伤）
+  PASS  T-40k 诊断三态 n/hits/rej（下一份真机日志可区分没弹窗/被尺寸判掉/被强词挡掉）
+  PASS  T-40l 绝不自动点击/发广播/调宿主业务，且注释明确「隐藏提示≠解锁播放」边界
+  PASS  T-40m 收集只判 GONE+attach、INVISIBLE 仍算命中（避免自我恢复闪烁）
+  PASS  T-40n 版本号升到 vc58 / 2.9.6
+== T-41 恢复路径只撤销本模块隐藏态 / 零新状态 / 一键回退 ==
+  PASS  T-41a 编译期常量 SAFE_RESTORE 默认开（false 即逐字节回 v2.9.6，一键回退）
+  PASS  T-41b 回退分支保持 v2.9.6 原逻辑（无条件 resetShift + 两处越界恢复）
+  PASS  T-41c 两分支隔离：回退分支保留越界语义，收紧分支只撤销 INVISIBLE+alpha0
+  PASS  T-41d 新增专用方法：只归零 translation
+  PASS  T-41e resetTranslationOnly 绝不碰 alpha / visibility（复位不越界）
+  PASS  T-41f resetShift/applyShift 本体逐字节未改（另 5 处调用零影响，红线守住）
+  PASS  T-41g 类注释与 R4 注释同步标注 v2.9.7 统一处理、DPH 一并受益
+  PASS  T-41h 版本号曾升到 vc59 / 2.9.7（历史下限，保持）
+== T-42 3.0 稳定版版本号 / 发布契约 ==
+  PASS  T-42a 版本号升到 vc60 / 3.0 稳定版（Obtainium 递增识别）
+  PASS  T-42b 版本锚点恰为 203 / 3.6.4（非区间，锁死发布锚点）
+  PASS  T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）
+== T-43 v3.0.1 可观测性修复 ==
+  PASS  T-43a P1 接线核查：SELF 经 readAllLogs 纳入 hook 私有镜像，整行去重且不写回原始日志
+  PASS  T-43a-behavior P1 mergeUniqueLines 真实行为：整行去重/保序/镜像行进入结果  — 输出 5 行；整行去重=true 镜像行进入=true 保序=true
+  PASS  T-43b P2 注入卡与作用域自检均讲明 am kill 的边界与「划掉重开」
+  PASS  T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）
+== T-44 v3.0.2 三处几何识别 bug 修复（v3.0.3 延续门槛锁）==
+  PASS  T-44a P1 scoreLeftTop 已补 30px 尺寸下限且与 scoreLiveRight 同源
+  PASS  T-44b 同步 v3.0.3：scoreRightTop 已补 30px 下限、right 门槛未放宽
+  PASS  T-44c 版本号恰为 203 / 3.6.4（发布锚点）
+== T-45 v3.0.3 右上角安全修复 + 只读探测 ==
+  PASS  T-45a P1 scoreRightTop 30px 下限已补且与 scoreLeftTop/scoreLiveRight 同源
+  PASS  T-45b 越界防护：四个红线方法无新增 30px 下限、rw>=0.30f 未变且无 rw>=0.22f
+  PASS  T-45c 版本号恰为 203 / 3.6.4（发布锚点）
+== T-46 v3.0.4 快手右侧作者栏放行 ==
+  PASS  T-46a P1 分支位于 containsVideoSurface 之后、rw>=0.30f 之前
+  PASS  T-46b P1 条件齐全：isKuaishou + 头像 + 关注 + !视频
+  PASS  T-46f P1 单维面积上限 <=0.50f 双维俱在且阈值未放宽
+  PASS  T-46c 2716/2719/2722 逐字未改（含 return false/|| 运算符），tooBigToHide 双超 && 45% 未改
+  PASS  T-46d containsVideoSurface 仍是 safeToHide 首个实质判定
+  PASS  T-46e 版本 99/3.2；hasChildByClass 有深度上限+异常收敛且只读
+== T-47 v3.0.5 TDUMP 底部标题栏只读探测 ==
+  PASS  T-47a P1 dumpBottomTitles(root) 已接入 rescan，TDUMP 前缀与 lastTitleDumpAt 独立节流存在
+  PASS  T-47b P1 只读证明：两方法体零 View 状态修改，接入点在 dumpBadges(root) 之后  — banned=0 after=true
+  PASS  T-47c 版本号恰为 203 / 3.6.4（v3.0.13 发布锚点）
+== T-48 v3.0.6 P1 点赞栏 / P2 红点 / P3 标题栏 ==
+  PASS  T-48-P1a P1 分支四要素齐 + enableRightActions 双门内嵌且先于 id 匹配
+  PASS  T-48-P1b 四 id 精确匹配 + 只读无 setter + 异常 return false
+  PASS  T-48-P2a 红点禁藏第一道：黑名单先行 + 四类红线字面量 + catch→禁藏
+  PASS  T-48-P2b① 白名单齐备 + ② 负向零越界(count regex) + ③ online_dot 四元 AND
+  PASS  T-48-P2b④ 精确枚举(非contains) + 六 equals 逐一 + 二次判定三件套
+  PASS  T-48-P2c 默认拒绝 + !isDrama 门控 + releaseAll/clear 提交
+  PASS  T-48-P2d 恢复闭环：showAll 遍历 redDotList + tick redOn 分支
+  PASS  T-48-P3a 快手/抖音/B站 三锚点齐备
+  PASS  T-48-P3b 排除项存在但不在 collectCaptions 捕获条件内 + 抖音 parent 锚点
+  PASS  T-48-P3c !isDrama 门控 + hideSmallSafe 两通用保险 + safeToHide 零新增分支
+  PASS  T-48-SW-a Hook 侧三开关 字段+case+回写 全链路
+  PASS  T-48-SW-b App 侧 state+Saver+Bool(40/41/42)+AbConf load/save/diff 全链路
+  PASS  T-48-SW-snap 旧索引 0-39/旧默认值/旧键名零改，仅追加 Bool(40/41/42)
+  PASS  T-48-SW-c 三开关 UI copy() 入口全在槽位表
+  PASS  T-48-GUARD 三门槛逐字 + 视频否决在作者栏/P1之前 + 零改方法体锚点
+  PASS  T-48-UPG 升级回归：三新键默认 false，老配置缺键三功能全关
+  PASS  T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）
+== T-49 v3.0.7 定向隐藏通道 THH 测试锁 ==
+  PASS  T-49-A1 新增 7 个 helper 定义齐备（各恰 1 处）
+  PASS  T-49-A2 唯一入口 + 4 collector + dumpThhTargets 定义齐备
+  PASS  T-49-A3 updateTargetedHide 四处调用接入（root×1 + null×3）
+  PASS  T-49-B1 数字命门：纯数字/斜杠数字拒绝逻辑 + 4 collector 全否决 + 零放行分支
+  PASS  T-49-B2 isBadgeForbidden catch→return true fail-closed 未削弱
+  PASS  T-49-C1 施加路径：容器过 safeToHide + showDeep 恢复 + 统一 hideSmallSafe 出口
+  PASS  T-49-C2 视频保险：hideSmallSafe 三保险 + targetLeafUp 视频否决真计数
+  PASS  T-49-D1 safeToHide 体内 target/kslive/dylive/ksfeed/dramainfo 零命中
+  PASS  T-49-D2 scoreRight/Top/Bottom 函数体与基线逐字一致（行数+SHA-256）
+  PASS  T-49-D3 v3.0.4 作者栏分支（Avatar+Follow+单维50%）逐字原样
+  PASS  T-49-D4 livePaused 赋值 4 处（退役归零新增 1）与基线一致 + THH 区零写
+  PASS  T-49-D5 hideLiveCandidate 函数体与基线逐字一致
+  PASS  T-49-E1 Config 4 boolean 字段 + 4 键名 case + 4 回写
+  PASS  T-49-E2 MainActivity Bool(43..46) + 4 键 + state/copy 全链路
+  PASS  T-49-E3 旧 Bool(0..42) 零改（restore 旧段逐字，v3.4.25 仅 Bool(3) 授权改 true）
+  PASS  T-49-F 变异实证守卫：数字放行/跳过视频否决两变异均触发 FAIL
+
+== T-50-W v3.0.8 THH 门控接线与 PII 守卫 ==
+  PASS  T-50-W1 feed 恰 1 处 + 返回值被 return + 无 && livePaused 直读门控
+  PASS  T-50-W2 livePaused 赋值 4 处 + 新增 THH 区零写（双锁）
+  PASS  T-50-W3 dumpLiveUiNode 零改写/无 readMeta(/无 txt=desc=/readMetaLite 干净/anchor 白名单
+  PASS  T-50-W4 ThhLiveGate 常量锁定 2/3/500/4000 + Hook 恰实例化 1 次
+
+== T-51 v3.0.9 卡片精简 / 轮询合并 / 导航栏微移值回退 ==
+  PASS  T-51-A1 MainActivity.kt 无 BootStatusCard 定义与调用（count==0）  — count=0
+  PASS  T-51-A2 delay(5_000) 轮询点计数 ≤ 2  — count=0
+  PASS  T-51-A3 navMicroSec 固定值 45（原防烧屏节奏）且声明不绑 rememberSaveable  — fixed45=1 boundSaveable=0
+  PASS  T-51-A4 onSelfCheck 参数与按钮绑定仍在（名单卡依赖，防误删）  — decl=3 onClick=3
+  PASS  T-51-M 变异实证：恢复 BootStatusCard→A1 FAIL；navMicroSec 45 改成 200→A3 FAIL  — cardCaught=true navCaught=true
+
+== T-52 v3.0.10 相位 tick 常量化 / 轮询降频 / 越界零改 ==
+  PASS  T-52-A1 MIN_TICK_MS 声明==1 / 接线==1 / 旧 Math.min(2000L)==0  — decl=1 used=1 old2000=0
+  PASS  T-52-A1-d 异常兜底/直播暂停两处 scheduleCycle(2000) 未误改（count==2）  — count=2
+  PASS  T-52-A2 越界七段函数体逐字未改（锚点唯一+行数+sha256）  — 7/7 段 MATCH
+  PASS  T-52-A3 前端 STATUS_REFRESH_MS=15000L / 一处引用（单 App 页共用） / 轮询保活 / 判定口径零改(P6 复用点 injKind=2/fresh=2；v3.0.23 红果页统一走 recentlyInjected)  — old5k=0 decl=1 used=1 now=1 injKind=2 injDrama=0 fresh=2
+  PASS  T-52-A4 DouyinHook 归一化重算/fetchInterval/navMicroSec 三处零改（v3.2.16 网格页放行授权新增，基线重锁）  — dyNorm=46ee86e3ed7d452217f6edbcfe1b57ed513cb19dc7da2716bd9ad2aa1d2be13f fetchLines=11 fetch=e9395fb6 60000/2000/20000/90000=1/1/1/1 fixed45=1 bound=0
+  PASS  T-52-M 变异实证：α 3000→2000→A1 FAIL；β 字面 replace 回退 delay(5_000)→A3 FAIL  — caughtA=true caughtB=true baseOk=true betaSrc=real
+
+== T-53 v3.0.11 P0/P1/P2/P5 真守卫 ==
+  PASS  T-53-A1 KS_FEED 词表删全屏观看且保留含AI生成内容  — banned=0 keep=1
+  PASS  T-53-A1b DRAMA 词表保留全屏观看（限域旁证，DRAMA 零改）  — dr=1
+  PASS  T-53-A2 新判据函数存在且被调用  — defCtx=1 defCards=1 defDom=1 uses=7
+  PASS  T-53-A2b 4 处并进常量零改 + leafUpLimit 已删  — targetLeafUp=4 leafUpLimit=0
+  PASS  T-53-A2c 几何取反不回归 + isProfileContent 已删 + 结构锚两处守卫  — geoNeg=0 areaRule=1 profileContent=0 anchorGuard=2
+  PASS  T-53-A3 LAUNCHER 三作用域(0/1/1)+全局==2+DONT_KILL_APP(实现处恰好1)  — main=0 alias=1 target=1 queries=1 total=2 dk(raw/code)=3/1
+  PASS  T-53-A4 存储键存在且隔离（不引用配置桥接类/状态类）  — keys=1/1/1 raw=0/0 strip=0/0
+  PASS  T-53-A5 P2 选型正确(setExcludeFromRecents) + 无 finishAndRemoveTask + onResume  — setEx=1 finish=0 onResume=1
+  PASS  T-53-A6 磁贴 label/Toast 文案 + flipStatus/后台线程零改  — tile=1/0/1 click=2/0/1/1 strings=1
+  PASS  T-53-A7 越界零改哈希（11 Hook 文件 + ic_tile）  — match=11/11 ic=true bad=
+  PASS  T-53-M 变异实证：α/β/γ/δ/ε/ζ/η 全部 caught  — α=true β=true γ=true δ=true ε=true ζ=true η=true
+
+== T-54 P-1 heads-up 可达性（G1~G9）==
+  PASS  T-54-G1a 白名单覆盖 AOSP/OEM/下拉面板/资源id 锚点
+  PASS  T-54-G1b containsHeadsUp 递归扫描+深度上限存在
+  PASS  T-54-G1c 两函数只读（无 setAlpha/Translation/Visibility）
+  PASS  T-54-G1d isIconLike 黑名单保留 HeadsUp 词（防回退）
+  PASS  T-54-G2a hideStatusKeepNotify 内无整窗 sv.setAlpha(0f)/setVisibility
+  PASS  T-54-G2b 非容器分支 + 三级链薄命中补遮，共 2 处调用
+  PASS  T-54-G2c1 入口统一恢复残留 sv.alpha=1（降级前生效，线程安全投递）
+  PASS  T-54-G2c2 两处降级仍保留 alpha 恢复（统一入口，无整窗透明）
+  PASS  T-54-G2d 降级递归含祖先守卫且不整窗透明
+  PASS  T-54-G3 findNotificationNode 排除横幅祖先且收紧为 NotificationIcon 语义
+  PASS  T-54-G4 dimAlong 对含 heads-up 的祖先 keep 且不记账
+  PASS  T-54-G5 PixelShift applyTo+enforce 均含祖先守卫  — hits=2
+  PASS  T-54-G6a statusBar 超屏高 1/4 直接拒绝（不再夹到 1/4 继续涂黑）  — public static Rect statusBar(int screenW, int screenH, int statusBarHeight) {
+        if (screenW <= 0 || screenH <= 0 || statusBarHeight <= 0) {
+            return null;
+        }
+        
+        
+        
+        
+        if (statusBarHeight > screenH / 4) {
+            return null;
+        }
+        Rect r = new Rect(0, 0, screenW, statusBarHeight);
+        return r.isEmpty() ? null : r;
+  PASS  T-54-G6b 无障碍通知事件仅用于顶部让开（无 grace / 无 topForHeadsUp）
+  PASS  T-54-G6c config 只多声明通知事件一种（仍不含 typeAllMask）
+  PASS  T-54-G7a statusBar(1080,2400,72).bottom==statusBarHeight（横幅在其下方）  — bottom=72
+  PASS  T-54-G7b 异常高度（1000 > 屏高 1/4）返回 null，拒绝整块涂黑  — r2=null
+  PASS  T-54-G7c statusBarHeight<=0 返回 null
+  PASS  T-54-G8a 越界哈希：8 个非授权 Hook 文件逐字零改  — match=8/8 bad=
+  PASS  T-54-G8c 无障碍侧 3 文件哈希==v3.2.2 基线（BMS/config 已授权变更）
+  PASS  T-54-G8b 授权文件哈希==修复后实测基线（待主理人复核确认）
+  PASS  T-54-G9 变异实证：四处变异均被对应守卫命中  — α=true β=true γ=true δ=true
+
+== T-55 v3.0.13 隐藏图标后外部启动可达性 ==
+  PASS  T-55-A1 MainActivity 承载 MAIN+INFO 入口（LSPosed 首查 INFO 即命中）  — info=1 mainAction=1
+  PASS  T-55-A1b INFO 入口带 DEFAULT 类目（MATCH_DEFAULT_ONLY 查询可命中）  — default=1
+  PASS  T-55-A2 隐藏不退化：桌面类目仍只由 alias 承载（本体0 / alias1 / 全局2）  — main=0 alias=1 total=2
+  PASS  T-55-A3 AppVisibilityStore 仍只切 alias 且保留 DONT_KILL_APP  — alias=1 dk=1
+  PASS  T-55-A4 恢复文案给出 LSPosed + 系统设置双路径（旧单路径已删除）  — dual=1 dead=0
+  PASS  T-55-A5 版本锚点 203 / 3.6.4
+  PASS  T-55-A6 变异实证：删/改 INFO 入口即被拦截  — mut=0
+  PASS  T-55-A7 变异实证：删 DEFAULT 类目即被拦截  — mut=0
+
+== T-56 无障碍应用内遮盖四 App 适配 ==
+  PASS  T-56-A1 VideoApps 覆盖抖音/红果/快手/B站四类目标
+  PASS  T-56-A2 四个 App 的区域开关前缀（dy_/dr_/ks_/bi_）均已接线
+  PASS  T-56-A3 未显式配置时默认右侧列+顶部+底部，红果底部不画
+  PASS  T-56-A4 AppRegions 提供 R/T/B/C 四区与 v3.2.5 比例（80 / 86）
+  PASS  T-56-A5 无障碍覆盖层不拦截触摸
+  PASS  T-56-A6 退出目标 App 即清空遮盖，不在设置页残留
+  PASS  T-56-A7 前台包名由无障碍事件维护，无需注入目标进程
+
+== T-57 状态栏几何分区透明 ==
+  PASS  T-57-A1 dimByZone 几何分区入口存在
+  PASS  T-57-A2 左区 34% / 右区 62%，中间通知图标区保留
+  PASS  T-57-A3 通知叶子默认保留，开关打开后才清理；状态小图标另有判据
+  PASS  T-57-A4 只跳过正在显示的横幅容器本身（不牵连兄弟支）
+  PASS  T-57-A5 几何命中不足即走三级降级链（不放弃旧 ROM）
+  PASS  T-57-A6 只透明叶子并记账，applyShow 可完整恢复
+  PASS  T-57-A7 变异实证：删掉通知保护即被拦截
+
+== T-58 状态栏强兜底 ==
+  PASS  T-58-A1 只跳过真正显示中的横幅容器，不牵连兄弟支
+  PASS  T-58-A2 除通知外全透明兜底存在
+  PASS  T-58-A3 类名/资源名含 notification 的分支永远保留
+  PASS  T-58-A4 三级降级链到底（除横幅全透明必胜）
+  PASS  T-58-A5 SYS 行输出 zone 诊断（宽/命中/跳横幅数）
+  PASS  T-58-A6 兜底也只透明叶子并记账
+  PASS  T-58-A7 横幅判据只认 heads_up，不再拿 notification 当横幅
+  PASS  T-58-A8 二级除通知全透明在三级之前，逐级短路
+
+== T-59 显模式全放行 ==
+  PASS  T-59-A1 hideSafe 入口 forceShow 一律转恢复
+  PASS  T-59-A2 transparentDeep 入口 forceShow 一律转恢复（覆盖直播/兜底路径）
+  PASS  T-59-A3 悬浮球「显/隐」文字与 forceShow 语义绑定
+
+== T-60 状态栏左右细分 ==
+  PASS  T-60-A1 Config 两个开关默认 true（老配置缺键不改变行为）
+  PASS  T-60-A2 conf 两个新键被 parse 识别
+  PASS  T-60-A3 Controller 按水平中心判定该侧是否允许隐藏
+  PASS  T-60-A4 中间 34%~62% 通知区任何情况下都保留
+  PASS  T-60-A5 两侧都关时直接不动整条栏
+  PASS  T-60-A6 AbState 两字段存在且默认 true
+  PASS  T-60-A7 两键写入 + diff 落盘齐全
+  PASS  T-60-A8 通用页出现「隐藏时间」「隐藏右侧图标」两行
+  PASS  T-60-A9 功能首页出现「周期时间」卡并可弹周期设置
+  PASS  T-60-A10 通用页不再重复周期入口（单一真源）
+
+== T-61 底部 chrome ==
+  PASS  T-61-A1 collectBottom 接入底部 chrome 收集（含 EditText 的条不再整棵跳过）
+  PASS  T-61-A2 几何三门槛：半屏宽 / 不高于 14% / 下缘贴 86%
+  PASS  T-61-A3 音量浮层（取消静音）不参与固定条隐藏
+  PASS  T-61-A4 静音浮层按文案排除
+  PASS  T-61-A5 输入框识别覆盖原生 EditText 与自绘输入条
+  PASS  T-61-A6 固定条文案覆盖评论条 / 合集条 / 下一集
+
+== T-62 校准 ==
+  PASS  T-62-A1 贴底判定换算到根视图坐标系（沉浸式不再差一个状态栏）
+  PASS  T-62-A2 命中底部 chrome 时写诊断日志（下轮可直接验证）
+  PASS  T-62-A3 通用页计数口径与三项开关一致（诊断日志已移出功能页）
+  PASS  T-62-A3b 通用计数仅含状态栏 / 导航栏 / 悬浮球，不再计入诊断日志
+  PASS  T-62-A3c 诊断日志开关已不在功能页（FeaturesPage）
+  PASS  T-62-A3d 诊断日志开关位于首页 › 功能设置（HomeAllPage）
+
+== T-63 注入证据 ==
+  PASS  T-63-A1 增加 LSPosed 日志命中解析（root 可读，三方进程写盘不受限）
+  PASS  T-63-A2 证据为空时不下「LSPosed 没加载模块」的断言
+  PASS  T-63-A3 recentlyInjected 补日志证据（UI 线程只读缓存，su 走后台预热）
+  PASS  T-63-A4 橙卡标题不再武断写「待勾选作用域」
+  PASS  T-63-A5 SELF 行新增 lsp= 字段，hook=NONE 文案不再断定没加载
+
+== T-64 常驻通知 ==
+  PASS  T-64-A1 前台服务按 Android 14+ 要求声明 specialUse 与权限
+  PASS  T-64-A2 只有一条通知：固定 ID + 单通道 + ongoing  — id=1 ch=1 ongoing=true
+  PASS  T-64-A3 低频：定时 3 小时，事件触发 30 分钟节流（不做实时刷新）
+  PASS  T-64-A4 实时判断接在无障碍窗口切换事件上
+  PASS  T-64-A5 双证据：无障碍实时 + LSPosed 注入回传
+  PASS  T-64-A6 可见时启动服务 + 申请通知权限 + 首页显示当前前台
+  PASS  T-64-A7 LSPosed 注入回传时触发通知刷新（每次注入显示一下）
+
+== T-65 闪退修复 ==
+  PASS  T-65-A1 本模块自己的界面不再干预（用户设置 App 时不再拖崩 SystemUI）
+  PASS  T-65-A2 日志追加返回真实成败（分区存储失败不再被当成已写）
+  PASS  T-65-A3 崩溃回放走 su，写成功才删 pending（下次闪退能看到堆栈）
+  PASS  T-66-A1 无子 ViewGroup 当叶子：四处 c 守卫 + 一处 v 守卫  — c=4 v=1
+  PASS  T-66-A2 整层兜底位于 f3 之后（f3=88213 f4=88955）
+  PASS  T-66-A3 整层兜底唯一接线
+  PASS  T-66-A4 整层兜底：栏内 live heads-up 放弃 + 只开一侧不整层
+  PASS  T-66-A5 heads-up 探测只读 + 深度上限
+  PASS  T-66-A6 导航栏：nav_bar 资源名 + NavBarView 类名 + rescan 按 id 兜底
+  PASS  T-67-A1 config 同时声明窗口切换与通知事件
+  PASS  T-67-A2 收到通知事件写入让开截止时刻
+  PASS  T-67-A3 让开期间只撤顶部区（右侧/底部/角落照旧）
+  PASS  T-67-A4 让开受开关门控（关掉后行为完全回到旧版）
+  PASS  T-67-A5 开关三层齐备：Config 字段 / 默认值 / App 读写
+  PASS  T-67-A6 首页与通用页都对用户明示这件事
+  PASS  T-68-A1 灭屏停车：置位 + 不再自我排队
+  PASS  T-68-A2 亮/灭屏广播是唯一唤醒源
+  PASS  T-68-A3 配置读盘 3s→8s→15s（读盘=文件IO+全文解析）
+  PASS  T-68-A4 保存即失效缓存（弥补 TTL 拉长）
+  PASS  T-68-A5 诊断串惰性化：先算键，不每帧拼长句+跑正则
+  PASS  T-68-A6 DPH 全树扫描 400ms→1500ms
+  PASS  T-69-A1 1080x2400 四区矩形与 v3.2.5 比例一致（R80/28-92，T72-11%，B86-100，C20%）  — rects=5
+  PASS  T-69-A2 缺口已闭合：B 起点 86% + R 左界 80% 双向夹住带货卡（84%~90%）  — R=[864,672-2208] T=[72-264] B=[2064-2400] 
+  PASS  T-69-A3 顶部 72~11% 覆盖抖音短剧 Tab / B站标题
+  PASS  T-69-A4 右侧 84%~100% 覆盖四 App 互动列
+  PASS  T-69-B1 每次隐藏写入都进 WeakHashMap 台账，showAll 末尾全量 sweep
+  PASS  T-69-B2 showAll 覆盖全部 13 个隐藏集合（漏一个=永久 INVISIBLE）  — fields=18 shown=13
+  PASS  T-69-B3 releaseAll：新列表仍在用的不恢复、被替换掉的先 showDeep 再丢引用
+  PASS  T-71-A4 配置 15s 一次 + keyguard 3s 缓存 + 灭屏不查 ATMS
+  PASS  T-71-A5 上一帧完全相同则直接 return（相位内不再每秒重建矩形）
+  PASS  T-71-A6 前台包缓存 1s→3s，与 3s tick 对齐
+  PASS  T-71-A7 3.48MB 裁剪口径：删未用/压缩资源，但零改名、模块类全 keep
+  PASS  T-71-A8 缺口闭合比例 80/86，顶部 11% 与角落 20% 保持
+  PASS  T-72-A1 三班倒代码零残留（Controller/Config/ConfStore/MainActivity）
+  PASS  T-72-A2 分区探测 / 轮播签名 / 只恢复导航栏 全部移除
+  PASS  T-72-A3 显示相位调用 applyShow，状态栏整条跟周期亮
+  PASS  T-72-A4 隐藏相位直接 hideStatusKeepNotify，不再有「让路」空分支
+  PASS  T-72-A5 左右门控回到「隐藏时间 / 隐藏右侧图标」
+  PASS  T-72-A6 调度不再叠加三段边界
+  PASS  T-72-A7 白名单/暂停仍会清掉子容器残影
+  PASS  T-72-A8 通用页「状态栏」下方不再有该开关（隐藏时间紧邻）  — bar=141099 clock=148315
+  PASS  T-73-A1 SystemUI 通知入口 hook（hookAllMethods 兼容各 ROM 重载）
+  PASS  T-73-A2 只认 miui.focus.* 标志，不按包名、不读 HyperIsland 私有配置
+  PASS  T-73-A3 10 秒滑动窗口续期 + 日志 60 秒去抖 + 开关门控
+  PASS  T-73-A4 岛期间只遮状态栏静态元素，导航栏与岛窗口不动
+  PASS  T-73-A5 applyShow / 隐藏相位都会复位岛标记，岛结束一定点亮
+  PASS  T-73-A6 三层配置：Config 字段 / conf 默认 1 / 通用页开关
+  PASS  T-73-A7 SystemUI 注入时装配岛联动
+  PASS  T-73-A8 引擎边界：无障碍进程不引用岛 Hook（继续走通知让开）
+  PASS  T-74-A1 resetAll：清镜像 + 清日志 + 重写默认配置
+  PASS  T-74-A2 clearLogs：只清日志，不动配置
+  PASS  T-74-A3 升级后首次启动只清日志、不重置配置（首次安装不触发）
+  PASS  T-74-A4 通用页两个手动入口 + 重启系统界面提示
+  PASS  T-73-A1 一次删清：root conf / tmp / 外部镜像 / 主日志 / 兜底日志 / 旧 diag
+  PASS  T-73-A2 resetAll 写全新默认表（stampRev + mirror + root），并留一行 RESET 审计
+  PASS  T-73-A3 clearLogs 只删日志、不动 conf
+  PASS  T-73-A4 升级才清日志（首次安装 last_vc=0 不触发），判定与调用点分离在 ConfStore/Application
+  PASS  T-73-A5 清日志在后台线程执行，不阻塞启动
+  PASS  T-73-A6 升级不再重建页面（配置保留，界面读旧配置真值）
+  PASS  T-73-A7 通用页提供「清空日志」「重建配置」两个手动入口
+  PASS  T-73-A8 默认表不再写入任何已废弃键
+  PASS  T-75-A1 三层配置：Config 字段 / conf 默认 1 / 解析赋值
+  PASS  T-75-A2 判据：歌词模块包名优先，系统自身 *Lyric* 装饰不豁免
+  PASS  T-75-A3 四个遍历入口 + 逐叶入口全部跳过歌词子树  — skip=6
+  PASS  T-75-A4 dimAlong 保留歌词（不透明、不记账）
+  PASS  T-75-A5 f4 整层兜底在含歌词时放弃
+  PASS  T-75-A6 LYRIC 日志 + SYS 行 ly= 字段
+  PASS  T-75-A7 开关门控：关掉后不做任何豁免（回到 v3.2.7 行为）
+  PASS  T-75-A8 通用页开关 / 存档索引 51 / 感谢名单含 @人间极品米其林
+  PASS  T-75-A9 引擎边界：无障碍进程不参与歌词豁免
+  PASS  T-76-A1 遮掉宽度优先 getWidth()，right-left 只作兜底
+  PASS  T-76-A2 关键节点词表覆盖时钟/电池/信号/网络
+  PASS  T-76-A3 dimLeaves/f2/f2 递归三处置位，dimByZone 每轮重置  — mark=3
+  PASS  T-76-A4 f2 命中关键节点时跳过整层兜底
+  PASS  T-76-A5 否决位于整层兜底调用之前  — key=88655 whole=88955
+  PASS  T-77-A1 首页不摆功能设置行（概览条即入口），五卡仍在二级页
+  PASS  T-77-A2 五卡原样在功能设置二级页（控件与 prefs 副作用不丢）
+  PASS  T-77-A3 二级页再进三级页记得来路，返回回上一级
+  PASS  T-77-A4 首页四张公益卡（v3.4.10 起家寻×2 + 寻家×2 对半分）+ 各自二级页路由接通
+  PASS  T-77-B1 接口双通道 + 内置快照三级回落
+  PASS  T-77-B2 每 48 小时整组换两张（家寻两卡不重人 / 寻家两卡不重人）+ 每天最多联网一次 + 注册日期倒序
+  PASS  T-77-B3 内置快照家寻 ≥3 条、两段各自按注册日期倒序  — home=7 findhome=10
+  PASS  T-77-C1 公益板块联网权限已声明
+  PASS  T-77-C2 自适应图标引用新前景/背景层
+  PASS  T-77-C3 前景落在 66dp 安全区（圆形蒙版不裁人物）  — ratio=0.6180555555555556
+  PASS  T-79-A1 权限小字：1 个定义 + 至少 5 处功能内调用（运行方式/注入状态/白名单/隐身/通用/公益）  — n=8
+  PASS  T-79-A2 不新建权限汇总页（只写在功能下）
+  PASS  T-79-B1 六个功能各自的权限用途都写在小字里  — 缺=
+  PASS  T-79-B2 清单里申请的权限都在小字里覆盖到  — 缺=
+  PASS  T-80-A1 自动补录受「诊断日志」开关门控，且只复用既有补录逻辑（不新增写盘路径）
+  PASS  T-80-A2 补录改为「先本进程直写、失败才 su」——常驻循环不 fork 进程  — direct=true suFirst=false
+  PASS  T-80-A3 周期 10 分钟（v3.4.35 由 180 秒放宽）、启动排期、销毁移除三处齐全（不泄漏 Runnable）  — rm=2
+  PASS  T-80-A4 读写离开主线程（单线程 executor，daemon）
+  PASS  T-80-A5 通知节流未被动过（3 小时 / 30 分钟仍是原值），日志补录独立排期
+  PASS  T-80-A6 打开模块即自动补一次（不必点「日志」按钮等 toast）
+  PASS  T-80-A7 自动补录不写 SELF 汇总行（避免每轮刷一条历史汇总）  — selfInAuto=false
+  PASS  T-81-A1 判定口径：首次安装（last_vc=0）与同版本启动都不清，只有版本变了才清
+  PASS  T-81-A2 先记账再清，清的过程中被二次拉起不会重复执行
+  PASS  T-81-A3 清完立刻写起始标记行（文件第一行就能看出是新日志、含版本号）
+  PASS  T-81-A4 清空发生在 Application 时，给界面留一次性提示标记
+  PASS  T-81-A5 Application 里后台线程触发（不阻塞启动、不等 su 授权）
+  PASS  T-81-A6 清空范围含主日志 + 轮转 .1 + 兜底目录全部日志
+  PASS  T-82-A1 appendDirectText 先本进程直写（writeDirect 不 fork su），失败才补 su
+  PASS  T-82-A2 appendHookLine 复用直写通道（被注入进程的行直接落进公共日志）
+  PASS  T-82-A3 Provider 先写公共日志，写不进才退回私有镜像
+  PASS  T-82-A4 直删主日志 + .1 + 两个目录内的 antiburn 日志
+  PASS  T-82-A5 clearLogs 先直删再 su（su 被拒时不再整批留着旧行）
+  PASS  T-82-A6 网格页要求 ≥2 列，避免单列列表被误判
+  PASS  T-82-A7 网格单元尺寸区间 + 尺寸一致 + 至少 6 格
+  PASS  T-82-A8 网格页整页放行，只保留顶部 chrome 遮罩（主页最右列不再被当右侧列）
+  PASS  T-82-A9 前台切到视频 App 时排一次节点导出
+  PASS  T-82-A10 导出角落/顶栏/右侧/底栏四区节点并直写公共日志
+  PASS  T-82-A11 探针门控：只看视频 App + 同包 10 分钟，输出有镜像兜底（不再依赖日志开关）
+  PASS  T-83-A1 只用公开协议字段 miui.focus.param
+  PASS  T-83-A2 焦点参数 + pics 图片池同时下发（图只给左格用，不被 baseInfo 引用）
+  PASS  T-83-A3 复用「超级岛联动」开关门控，关掉即回到纯普通通知
+  PASS  T-83-A4 JSON 照安全出行：param_v2/protocol 1/baseInfo/param_island/bigIslandArea
+  PASS  T-83-A5 自造的 param_v1/islandType/iconTextInfo 已清掉（键名不对就是上不去岛的根因）
+  PASS  T-83-A5b 信息展示型岛（islandProperty=1），与安全出行同口径
+  PASS  T-83-A6 文案收敛成单行并截断，异常文案不进 JSON 裸串
+  PASS  T-83-A7 extras 写在 build() 之后（Builder 阶段加会被覆盖，字段会丢）
+  PASS  T-83-A8 拼装失败静默降级，绝不影响常驻通知本身
+  PASS  T-84-A1 appendDirectText 直写失败改走 su 追加（分区存储写入被 FUSE 拦时不再丢行）
+  PASS  T-84-A2 su 追加 10 秒节流 + 两个目录都落（无授权弹窗风暴）
+  PASS  T-84-A3 直写仍保留 512KB 轮转（.1 备份不丢）
+  PASS  T-84-A4 NDUMP 用 Kind.NONE 过滤（原 == null 恒假，等于任何 App 都扫树）
+  PASS  T-84-A5 Provider 加调用方 uid/包名白名单（token 只作第一道）
+  PASS  T-84-A6 白名单在 token 之后、任何读写之前执行
+  PASS  T-84-A7 关于页文案统一为「兼容名单」（旧称「兼容性名单」全清理）
+  PASS  T-85-A1 小图标取 applicationInfo.icon，自适应/解析失败退 ic_tile 单色矢量（彩色插画 PNG 不能做 smallIcon）
+  PASS  T-85-A2 不再画位图（3.2.17 位图构造失败后退成不可见 ic_tile，真机图标时有时无）
+  PASS  T-85-A3 apply 对空 context / 空通知直接返回，不写半个字段
+  PASS  T-85-A4 通知统一走 baseBuilder(smallIconRes)，且不再设 largeIcon（避免一图两画）
+  PASS  T-85-A4b 图片池写进 miui.focus.pics
+  PASS  T-85-A4c pics 的 key 带 miui.focus.pic_ 前缀、picInfo 用 type=2 引用，值是资源引用而非手画位图
+  PASS  T-85-A5 联动开启才写岛 extras，且写在 build() 之后
+  PASS  T-85-A6 旧的「无条件补大图」已删除（重复图标真机复现过）
+  PASS  T-86-A1 focusAllowed 读小米公开 Provider 的 canShowFocus（kit 同源），异常一律当不允许
+  PASS  T-86-A2 焦点参数始终下发，白名单只作诊断（不再自己掐掉参数）
+  PASS  T-86-A3 允许时才挂岛，失败仍有诊断行
+  PASS  T-86-A4 心跳每帧补问一次探针（事件路径失效也能落数据）
+  PASS  T-86-A5 探针排期与失败都留痕，不再静默吞掉
+  PASS  T-87-A1 onStartCommand 先挂最小通知（不读 prefs / 不跨进程），抢 5 秒窗口
+  PASS  T-87-A2 第一次挂失败退 ic_tile 单色矢量再挂（自适应图标做 smallIcon 会抛）
+  PASS  T-87-A3 post() 只排期不 build（完整版在 IO 线程拼）
+  PASS  T-87-A4 ensure 见到 instance 直接返回（不断崩溃重启的循环就此断掉）
+  PASS  T-87-A5 最小通知不含 statusText 与岛参数（它们才是阻塞源）
+
+== T-88 保命自愈（常驻服务被杀后自己回来）==
+  PASS  T-88-A1 自愈入口齐备：自定义 HEAL 动作 + 拉起 GuardService
+  PASS  T-88-A2 两层节奏：被杀后 45 秒补刀 + 15 分钟兜底巡检
+  PASS  T-88-A3 只用不精确的 allowWhileIdle 闹钟（不申请精确闹钟权限、不重复闹钟）
+  PASS  T-88-A4 不拿 wake lock（一次唤醒只读内存状态，功耗可忽略）
+  PASS  T-88-A5 后台启动被拦时不崩、不重试风暴，只记一行诊断
+  PASS  T-88-A6 覆盖安装后自动拉起（旧进程必然已死）
+  PASS  T-88-A7 存活探测只看进程内实例（不读盘、不跨进程）
+  PASS  T-88-A8 onDestroy / onTaskRemoved 排快速自愈，且用户已停止时不排
+  PASS  T-88-A9 用户主动「停止」会关掉自愈（否则通知自己回来，等于流氓软件）
+  PASS  T-88-A10 每次服务起来都重排兜底巡检（天然续命）
+  PASS  T-88-A11 常驻通知不再挂「立即恢复」按钮（点通知即进首页，恢复在那边做）
+  PASS  T-88-A12 自愈后通知如实说明，不假装一直没停
+  PASS  T-88-A13 接收器已注册、不导出、只收自家动作与覆盖安装
+  PASS  T-88-A14 没有多要精确闹钟权限（不精确闹钟足够）
+  PASS  T-88-A15 系统拒绝后台启动时仍有可见兜底通知（点一下就恢复）
+  PASS  T-88-A19 「停止守护」入口已构造（ACTION_STOP 不再是走不到的死代码）
+  PASS  T-88-A20 常驻通知不再挂「停止守护」（与总开关/磁贴重复，误触会关自愈）
+  PASS  T-88-A21 服务起来后撤掉「已停止」兜底通知（两条通知不自相矛盾）
+  PASS  T-88-A16 停止时注销两档闹钟（系统侧排好的也要撤）
+  PASS  T-88-A17 接收器尊重「用户已停止」：闹钟再响也不自动复活
+  PASS  T-88-A18 停止/正常启动分别写入与清除「别回来」档位
+
+== T-89 v3.2.25 本应用隐身开关自关修复 ==
+  PASS  T-89-A1 别名组件按清单查（endsWith(ALIAS_SUFFIX)），不再只靠包名拼接
+  PASS  T-89-A2 后缀常量只出现 1 处（组件名字面量集中，不散落拼接）
+  PASS  T-89-A3 开关落盘用 commit，切组件失败返回 false 并回滚 prefs
+  PASS  T-89-A4 applyLauncherVisibility 吞异常并返回 false（不再一点就崩）
+  PASS  T-89-A5 开关失败时两个状态一起回退 + 提示（不显示假「已隐藏」）
+  PASS  T-89-A6 失败回滚到真实旧值（不再用 !hide，幂等重放不会把开关翻反）
+
+== T-90 感谢名单 ==
+  PASS  T-90-A1 感谢名单新增「酷安@不羁 · 资金支持」
+  PASS  T-90-A2 名单只记昵称与贡献，不出现金额
+  PASS  T-90-A3 二级菜单的人数由 THANKS.size 自动算（加人不改文案）
+
+== T-91 API 102 热重载落地 ==
+  PASS  T-91-A1 module.prop 声明 autoHotReload=true（缺这条覆盖安装不会自动热重载）  — minApiVersion=102
+targetApiVersion=102
+staticScope=true
+autoHotReload=true
+
+  PASS  T-91-A2 onHotReloading 返回 true（默认 false = 取消热重载）  — public boolean onHotReloading(HotReloadingParam param) {
+        // 先确认能交接，再退役 —— 顺序反了会出现「已经停掉旧代码、又因为拿不到上下文取消重载」
+        // 的植物人状态：钩子被我们自己撤了，框架却没换新代码。
+        Application app = AppContextHolder.peek();
+        if (app == null) {
+            safeLog("hot reloading rejected: no Application");
+            return false;
+        }
+        try {
+            param.setSavedInstanceState(app);
+            safeLog("hot reloading, savedApp=true");
+        } catch (Throwable t) {
+            safeLog("hot reloading save failed: " + t);
+            return false;
+        }
+        // 旧一代的周期任务 / 浮层 / 线程在这里收干净：onHotReloaded 在新类加载器里执行，
+        // 那时旧对象已经摸不到了。
+        try {
+            HotReloadGuard.shutdown();
+        } catch (Throwable t) {
+            safeLog("hot reload retire failed: " + t);
+        }
+        return true;
+    }
+
+    /**
+     * 热重载完成（新代码里执行）：框架不会重放 onPackageLoaded / onPackageReady，
+     * 必须自己把这一代的 Hook 装上。
+     *
+     * <ol>
+     *   <li>撤掉上一代所有钩子（否则两代同时生效：隐藏会抖、日志会翻倍、旧类加载器永远回收不掉）；</li>
+     *   <li>接手 Application —— 新类加载器的静态字段是空的，不能再指望构造器 Hook 重抓；</li>
+     *   <li>用新代码重新装 Application 抓取与业务 Hook（等价于一次 onPackageReady）；</li>
+     *   <li>给 App 进程记一条「已热重载」时间，界面据此不再提示「系统界面跑的是旧版」。</li>
+     * </ol>
+     */
+    @Override
+    
+  PASS  T-91-A3 onHotReloading 把宿主 Application 跨代传下去
+  PASS  T-91-A4 onHotReloaded 撤掉上一代全部 HookHandle（避免两代同时生效）
+  PASS  T-91-A5 用保存的 Application 重建上下文（不靠构造器 Hook 重抓）
+  PASS  T-91-A6 重新向业务引擎派发（框架不会重放 onPackageReady）
+  PASS  T-91-A7 用宿主类加载器组装 LoadPackageParam
+  PASS  T-91-A8 热重载成功后向 App 写标记（橙卡据此自动消失）
+  PASS  T-91-A9 provider 提供热重载记账通道并落盘 prefs
+  PASS  T-91-B1 decide 三参：生效时刻 = max(进程启动, 热重载时刻)
+  PASS  T-91-B2 probe 使用三参判定（热重载后不再误报 STALE）
+  PASS  T-91-B3 热重载时间变化时立刻作废 30 秒缓存
+  PASS  T-91-C1 文案改为「仅首次安装要重启，之后自动换代码」
+
+== T-92 热重载退役总闸 ==
+  PASS  T-92-A1 退役总闸覆盖 7 处长生命周期资源（Controller/Douyin/浮层/微移/配置/直播/日志）  — hit=7/7
+  PASS  T-92-A2 先验证可交接（保存 Application）再退役；不可交接直接取消重载
+  PASS  T-92-B1 Controller 退役：置位 + 撤周期任务 + 还原状态栏子视图
+  PASS  T-92-B2 tick 入口对退役标记早退（防止正在跑的一轮又把循环排回来）
+  PASS  T-92-B3 视频侧退役：撤监听 / 摘悬浮球 / 还原全部隐藏控件
+  PASS  T-92-C1 配置预取线程可停（否则每代泄漏一条旧类加载器线程）
+  PASS  T-92-C2 日志写线程可停
+
+== T-93 自换代码（SelfReload） ==
+  PASS  T-93-A1 新代码从新 APK 载入，父加载器用框架加载器（不在 loader 链上套娃）
+  PASS  T-93-A1b 模块类定向先子后父，两处构造都走 SelfDexLoader（否决双亲委派死锁）
+  PASS  T-93-A2 先预检能载入 SelfEntry，再动旧代（避免退役后装不上）
+  PASS  T-93-A2b 读不到模块 APK 时经 provider 只读 FD 拷贝再载（SELinux 兜底）
+  PASS  T-93-A3 顺序：撤钩 → 退役 → 装新代
+  PASS  T-93-A4 安装失败不记账、20 秒自动重试
+  PASS  T-93-A5 按 lastUpdateTime + APK 路径判断更新，并与框架热重载互斥
+  PASS  T-93-B1 新代入口：绑定 + 接管 Application + 重派发 + 返回成败
+  PASS  T-93-B2 兼容壳记录全部 HookHandle（含 Application 抓取钩子），可整体撤销
+  PASS  T-93-C1 只有「从没跑过」才算首次安装
+  PASS  T-93-C2 两处重启提示都只对首次安装显示
+  PASS  T-93-C3 文案如实说明：仅首次安装要重启
+  PASS  T-93-D1 SystemUI 注入即记基线；日志写入器退役后不抛异常
+== T-81 TalkBack 语义 ==
+  PASS  T-94-A1 开关行合成为一个节点，播报标题 + 说明 + 已开启/已关闭
+  PASS  T-94-A2 行内 Switch 不再重复发声（避免一个开关读两遍）
+  PASS  T-94-A3 可点行 / 卡片声明 Button 角色
+  PASS  T-94-A4 点击动作有可朗读的动作名（打开 X / 打开功能设置）
+  PASS  T-94-A5 液态开关可被读屏聚焦与激活（此前只有 pointerInput）
+  PASS  T-94-A6 液态滑条可被读屏调节（range + setProgress 齐备）
+  PASS  T-94-A7 折叠组播报已展开 / 已收起与已开数量
+  PASS  T-94-A8 组标题与页面标题标为 heading（读屏可按标题跳转）
+  PASS  T-94-A9 弹窗有 paneTitle（TalkBack 报「对话框」时说出名字）
+  PASS  T-94-B1 返回按钮有名字（不再只读一个「‹」符号）
+  PASS  T-94-B2 公益卡整卡朗读一条完整线索，照片不单独发声
+  PASS  T-94-B3 反馈弹窗两个输入框有常驻 label（打完字仍能听出是什么框）
+  PASS  T-94-B4 滑条既是可调节节点也真的可聚焦（且触摸高度 ≥48dp）
+  PASS  T-94-B5 感谢名单一行一个节点，一次读完昵称与贡献
+  PASS  T-94-B6 开源致谢一条一个节点（名字 + 说明 + 链接一次读完）
+  PASS  T-94-B7 寻亲详情六个字段合成一段播报
+== T-95 状态栏 / 导航栏图标对比度 ==
+  PASS  T-95-A1 浅色主题声明深色状态栏图标（此前白底白字等于看不见）
+  PASS  T-95-A2 浅色主题声明深色导航栏图标
+  PASS  T-95-A3 深色主题两个都关掉（保持浅色图标）
+  PASS  T-95-A4 运行时再显式设一次（防 ROM 起来后按默认刷回白图标）
+  PASS  T-95-A5 图标明暗与 isSystemInDarkTheme 同源（界面深则图标浅）
+== T-96 无障碍收尾 ==
+  PASS  T-96-A1 主界面已无 Toast —— 结果一律走应用内提示条（读屏必念）
+  PASS  T-96-A2 提示条声明 assertive liveRegion，出现即播报
+  PASS  T-96-A3 界面不在前台时退回 Toast（服务/磁贴场景仍有反馈）
+  PASS  T-96-A4 主界面挂了提示条并把提示改走 Hints
+  PASS  T-96-A5 遮罩窗口移出无障碍树（不再被手势探索抓到空节点）
+  PASS  T-96-A6 状态概览条与滑条触摸目标均 ≥48dp
+  PASS  T-96-A7 底部导航一格一个节点 + 200% 字号不撑破布局
+== T-97 抖音个人页 / 快手精选 / 红果推荐栏 ==
+  PASS  T-97-A1 抖音个人页补遮底部 Tab（红果「我的」页排除在外）
+  PASS  T-97-A2 底栏判据收紧（≥80% 宽 + 贴底 + ≥2 个 Tab 文案 + 无视频画面）
+  PASS  T-97-A3 快手精选按动作文案兜底，且只在原规则一个都没收到时启用
+  PASS  T-97-A4 红果上方推荐栏：短标签 ≥3 + 命中推荐词才遮，挂「顶部栏」开关
+  PASS  T-97-A5 三处新台账都接进 showAll 恢复路径
+  PASS  T-97-A6 B站不参与任何新规则（保持现状不动）
+== T-98 公益卡家寻 / 寻家各两张 ==
+  PASS  T-98-A1 家寻 2 张、寻家 2 张
+  PASS  T-98-A2 slot 2 / 3 都读宝贝寻家，slot 0 / 1 读家寻宝贝
+  PASS  T-98-A3 两类各自组内序号 0/1，同一天两张不重人
+  PASS  T-98-A4 第 3 / 4 张卡标题都是「宝贝寻家」
+  PASS  T-98-A5 首页仍是四张卡铺满（只换分配，不换布局）
+== T-99 红果导航栏保护 ==
+  PASS  T-99-A1 收集阶段把三锚认领进候选（不再整棵跳过）
+  PASS  T-99-A2 该分支 out.add 认领后 return（不下沉收红点/头像）
+  PASS  T-99-A3 施加阶段走幽灵隐藏：alpha 归零、仍可点（不再 showDeep）
+  PASS  T-99-A4 红果导航不借用 bottom 语义去隐藏
+== T-100 公益卡 2+2 真生效 ==
+  PASS  T-100-A1 itemsFor 用 >= 判定，slot 3 也读宝贝寻家
+  PASS  T-100-A2 不再残留 == 旧写法（3 家寻 + 1 寻家的根因）
+  PASS  T-100-A3 两类各前进 2 位、组内序号 0/1 不重人
+== T-101 公益轮换游标 ==
+  PASS  T-101-A1 游标落盘键 + 单帧只推进一次的锁都在
+  PASS  T-101-A2 换人 = 游标按天前进，不再用「今天 × 张数 % 总数」
+  PASS  T-101-A3 不再因数据刷新（updated 变化）重置轮换起点
+  PASS  T-101-A4 旧的 updated 比对逻辑已不参与索引计算
+== T-102 红果选集条与保护词 ==
+  PASS  T-102-A1 选集条锚点常量在（以「选集」开头）
+  PASS  T-102-A2 选集条判据三合一：贴底≥70% / 矮≤14% / 通栏≥60%
+  PASS  T-102-A3 「我的预约 / 删除」列入保护词
+  PASS  T-102-A4 收集阶段：文案保护整棵跳过 + 叶子保护不入选
+  PASS  T-102-A5 施加阶段：保护词/大封面旧列表残留也一律点亮
+  PASS  T-102-A6 封面按占比保护（≥30% 宽且 ≥15% 高），小图标不受影响
+  PASS  T-102-A7 保护词跳过的注释锚点在（防回退成旧写法）
+  PASS  T-102-A8 选集条走幽灵隐藏（alpha=0 不 INVISIBLE，仍可点开选集）
+  PASS  T-102-A9 开关文案已同步为「预约/删除/封面不动」
+== T-103 快手右侧 id 补遮 ==
+  PASS  T-103-A1 关注/点赞/评论/收藏/转发 + 计数文字的 id 名单齐
+  PASS  T-103-A2 补遮入口与收集器都在
+  PASS  T-103-A3 挂进快手右侧列分支（不再只在 rightList 为空时兜底）
+  PASS  T-103-A4 仍然限域：右侧 40% 带内、高度 <20% 屏高，不吃整页
+  PASS  T-103-A5 走幽灵隐藏（按钮仍可点）+ 数量变化才写日志
+  PASS  T-103-A6 与「右侧按钮列」同一个开关，关掉即恢复
+== T-104 快手短剧页补遮 ==
+  PASS  T-104-A1 短剧页 SlidePlay 的四个右侧 id 已并入名单
+  PASS  T-104-A2 裸数字计数按「右缘窄带 + 纯数字」认，不吃页面大数字
+  PASS  T-104-A3 底部合集入口 id 名单在
+  PASS  T-104-A4 合集入口挂「底部操作栏」开关（关掉即不遮）
+  PASS  T-104-A5 合集入口限域在屏高 72% 以下
+  PASS  T-104-A6 收集器接线在
+== T-105 快手静音按钮 ==
+  PASS  T-105-A1 静音按钮 id 用真机实测值 cancel_mute_button
+  PASS  T-105-A2 文案兜底「取消静音 / 静音」在
+  PASS  T-105-A3 挂进统一入口 applyMute（不再单写 hideKsMute）
+  PASS  T-105-A4 限域右下（x>72%、y>60%）在统一判据里
+  PASS  T-105-A5 走幽灵隐藏（点它仍能取消静音）
+  PASS  T-105-A6 受快手总开关 + 自己的静音开关双门约束
+== T-106 抖音顶部标签行 ==
+  PASS  T-106-A1 标签行锚点常量在（推荐/关注/精选/同城…）
+  PASS  T-106-A2 挂进抖音顶部栏分支（红果不走这条）
+  PASS  T-106-A3 限域：顶部 16% 内、矮 <10%、通栏 ≥45%
+  PASS  T-106-A4 至少两个不同短标签才认，防单标签误判
+  PASS  T-106-A5 走幽灵隐藏（标签仍可点）
+== T-107 更新入口 ==
+  PASS  T-107-A1 GitHub 更新入口指向 Releases 最新页
+  PASS  T-107-A2 中国移动云盘分享链接逐字对（v3.5.1 换掉 123 云盘）
+  PASS  T-107-A3 提取码 g8wz 单独成常量
+  PASS  T-107-A4 关于页两行入口都在（GitHub + 移动云盘）
+  PASS  T-107-A5 云盘那行把提取码显示出来，用户不用再翻聊天
+== T-108 自动更新检测 ==
+  PASS  T-108-A1 匿名只读 GitHub Releases latest 接口
+  PASS  T-108-A2 带 User-Agent（GitHub 匿名请求必需）
+  PASS  T-108-A3 只认 versionCode 更高，同版本不弹
+  PASS  T-108-A4 自动检查按 24h 节流，不每次开 App 都请求
+  PASS  T-108-A5 「以后再说」记住版本号，同版本不再弹
+  PASS  T-108-A6 网络异常收敛成 error 文案，不抛给界面
+  PASS  T-108-B1 启动时静默检查一次（force=false）
+  PASS  T-108-B2 只有真有新版才置弹窗状态
+  PASS  T-108-B3 弹窗两个渠道 + 以后再说都在
+  PASS  T-108-B4 关于页手动检查走 force=true（无视节流）
+  PASS  T-108-B5 关于页有手动检查更新入口
+== T-109 自换代码失败治理 ==
+  PASS  T-109-A1 staged.apk 写完转只读（Android 14+ 拒绝可写 dex）
+  PASS  T-109-A2 覆盖前先恢复可写并删除旧副本（避免 EACCES 与半截包）
+  PASS  T-109-A3 失败退避封顶 15 分钟、连续 6 次放弃
+  PASS  T-109-A4 失败后按退避窗口推迟，不再每 20 秒撞一次
+  PASS  T-109-A5 放弃后同一 lastUpdateTime 不再重试，等下次装包
+  PASS  T-109-A6 只强记首败与放弃，中间重试降级普通行（不刷屏）
+  PASS  T-109-A7 出示 stage 三种失败原因，别再只剩一句 CNFE
+== T-110 快手头像关注 / 分享给条 ==
+  PASS  T-110-A1 头像关注光圈按 id 名单覆盖（含直播态同位的 living_* 三枚）
+  PASS  T-110-A2 底部「分享给：昵称」条有自己的 id 名单（此前无任何规则覆盖）
+  PASS  T-110-A3 三个新函数各只定义一次（收集器与两条隐藏规则）
+  PASS  T-110-A4 头像规则挂在快手右侧列同一分支（跟右侧开关同生共死）
+  PASS  T-110-A5 分享给条挂在「底部操作栏」分支内，只有底部开关开着才动手
+  PASS  T-110-A6 两条规则各自守自己的开关，关掉即不遮
+  PASS  T-110-A7 几何限域：光圈窄且贴右缘；分享条只吃矮横条，结构变了退回单节点
+  PASS  T-110-A8 一律 hideGhost（不透明化、可点），并进 touched 台账随显示相位还原
+  PASS  T-110-A9 命中走 diagForce（进云端日志），下次反馈能看出到底有没有遮上
+  PASS  T-110-A10 两条规则都不碰含视频表面的容器（不动播放器）
+== T-111 显示相位误伤 ==
+  PASS  T-111-A1 新增宿主原值快照表（WeakHashMap，View 回收即失效）
+  PASS  T-111-A2 四个隐藏写入点（transparentDeep 两处 + hideGhost 两处）都先记原值
+  PASS  T-111-A3 只保留最早一次原值，避免把模块自己写的 0 当成宿主原值
+  PASS  T-111-A4 恢复时取快照，按 [alpha, visibility] 精确还原
+  PASS  T-111-A5 只撤销模块写过的值：宿主改过 alpha/visibility 的一律不碰
+  PASS  T-111-A6 相位判定与 tick 同口径（单调时钟取模，hideSec/showSec 同一对配置）
+  PASS  T-111-A7 定向施加加相位闸：显示相位整表恢复，不再被布局事件压回去
+  PASS  T-111-A8 旧「只看开关」分支已被相位闸替换，不存在绕过路径
+== T-112 抖音静音 · 红果信息区 · 上传提示 ==
+  PASS  T-112-A1 Config 新增抖音静音开关（默认关、键、回写、日志位串）
+  PASS  T-112-A2 MainActivity 索引 52 + 键三处 + state 字段全链路
+  PASS  T-112-A3 视频页多出「静音喇叭」一个独立槽位
+  PASS  T-112-A4 抖音静音走统一入口，不再挂在视频页/顶部栏分支里
+  PASS  T-112-A5 仍只认近正方小图标 + 右下带（阈值原样搬过去）
+  PASS  T-112-A6 红果底条文案扩到「观看完整短剧」，且必须带「集」字
+  PASS  T-112-A7 剧集信息区按「第 N 集」锚收集 + 位置限域
+  PASS  T-112-A8 相位闸补 tick 的 hidden 兜底（isScreenOn 读不到也能压下去）
+  PASS  T-112-A9 上传失败不再弹浮层（避免压住公益卡片），只留顶部状态行
+  PASS  T-112-A10 感谢名单新增 酷安@QAQIQAQ
+== T-113 悬浮球 · 引导 ==
+  PASS  T-113-A1 悬浮球默认开启（Config 真源）
+  PASS  T-113-A2 三处默认值同步 true（Bundle / 读取 / 状态）
+  PASS  T-113-A3 开关文案讲清「点一下 / 怎么收起 / 长按」三件事
+  PASS  T-113-A4 引导气泡总共只提示 2 次（宿主 sp 落盘计数，冷启动不再重复弹）
+  PASS  T-113-A5 长按 600ms 打开模块设置，引导的终点是「能改」
+  PASS  T-113-A6 点击切换后给出回音，不让用户猜
+  PASS  T-113-A7 气泡随球移除/切页一起清，不残留
+  PASS  T-113-A9 收起动作给回音，别让用户以为球被拖丢了
+  PASS  T-113-A8 球外观改为深色半透明「隐」/ 绿「显」，去掉刺眼白描边
+== T-114 上传链路 ==
+  PASS  T-114-A1 请求体 gzip 压缩 + 声明 Content-Encoding（服务端已支持解压）
+  PASS  T-114-A2 连接 12 秒 / 读 30 秒（线上实测大包一次往返可达 18 秒）
+  PASS  T-114-A3 失败重试一次，间隔 3 秒
+  PASS  T-114-A4 只对 5xx / 网络异常重试，4xx 直接返回
+  PASS  T-114-A5 超时文案讲清「可能已收到」，避免用户反复点击堆重复记录
+  PASS  T-114-A6 日志与反馈共用同一条发送路径
+== T-115 公益接口 ==
+  PASS  T-115-A1 抓取脚本固定输出 api / layout 两个接口标识（重抓不会丢）
+  PASS  T-115-A2 寻家条目不足 3 条不覆盖旧数据，接口不会突然变空
+  PASS  T-115-A3 App 侧仍按 items / items_findhome 读，新增键不影响老版本
+== T-124 静音喇叭统一 ==
+  PASS  T-124-A1 三种呈现齐全（常藏 / 常显 / 静音时才显）
+  PASS  T-124-A2 三级判据：id 白名单 → 文案 → 几何兜底
+  PASS  T-124-A3 两条候选带（右下 / 右上）且排除视频画面
+  PASS  T-124-A4 AUTO 按音乐流真实静音态决定显隐
+  PASS  T-124-A5 三家静音键进 conf（快手 / 红果 / B站 各有独立开关）
+  PASS  T-124-A6 四个 App 的槽位表都出现「静音喇叭」  — n=4
+  PASS  T-124-A7 旧的两个入口清零（不再各写一份判据）
+  PASS  T-124-A8 静音只在区域开关之外统一跑一轮（与顶部栏/右侧列解耦）
+  PASS  T-124-A9 命中与失配都落 MUTE 诊断行
+== T-125 交互感知与自适应 ==
+  PASS  T-125-A1 挂的是 ViewRootImpl.dispatchTouchEvent（手势真值）
+  PASS  T-125-A2 宽限读 conf，0 即关闭（退回纯周期）
+  PASS  T-125-A3 触摸先做一次全量还原
+  PASS  T-125-A4 两个隐藏入口都装宽限门（hideSafe / hideGhost）  — n=2
+  PASS  T-125-A5 还原走 touched 台账，不漏孤儿
+  PASS  T-125-A6 Config 不反向依赖 TouchWake（宿主进程没有 xposed，会 NoClassDefFoundError）
+  PASS  T-125-A7 建议条 + 24 小时静音 + 误伤计数三件套齐全
+  PASS  T-125-A8 只写 eye_dark_follow 一个键（推荐不擅改其它配置）  — n=1
+  PASS  T-125-A9 猜错 3 次即永久闭麦（不再主动提示）
+
+== T-127 护眼暖色层走宿主进程 ==
+  PASS  T-127-A1 宿主进程自己挂 2038 全屏悬浮窗（不依赖 SystemUI 作用域）
+  PASS  T-127-A2 先查「显示在其他应用上层」，没权限不假装能画
+  PASS  T-127-A3 只压像素：不吃触摸、不抢焦点
+  PASS  T-127-A4 与 Config 同一套 alpha 换算（strength×2）
+  PASS  T-127-A5 颜色现读 conf 镜像，不在宿主进程吃默认值
+  PASS  T-127-A6 三种色调齐全（暖黄 / 琥珀 / 偏绿）
+  PASS  T-127-A7 SystemUI 侧不再画暖色，杜绝两层叠成双倍偏色
+  PASS  T-127-A8 无障碍层只做主通道失效时的兜底
+  PASS  T-127-A9 清单声明 SYSTEM_ALERT_WINDOW
+  PASS  T-127-A10 前台服务起来就把暖色层带上
+  PASS  T-127-A11 设置页有左右样张与授权直达入口
+  PASS  T-127-A12 落盘后与回前台各同步一次
+
+== T-128 暖色层作用范围（默认仅视频 App） ==
+  PASS  T-128-A1 挂在宿主 DecorView 最上层的子 View
+  PASS  T-128-A2 不吃触摸：onTouchEvent 返回 false，事件继续派给下层
+  PASS  T-128-A3 不进读屏
+  PASS  T-128-A4 「全部界面」模式下这层让位，避免双倍偏色
+  PASS  T-128-A5 onResume 进入页面即上色（抖音 / 快手 / 红果 / B站 共用）
+  PASS  T-128-A6 布局事件里按新配置重新上色
+  PASS  T-128-A7 热重载前摘干净，旧代 View 不留在宿主树上
+  PASS  T-128-A8 conf 键 eye_warm_scope 落地，默认 0（仅视频 App）
+  PASS  T-128-A9 全局悬浮窗只在「全部界面」时挂
+  PASS  T-128-A10 样张取色不受范围过滤（否则样张会是全白）
+  PASS  T-128-A11 设置页有作用范围两档，可切
+
+== T-126 护眼暖色滤镜 ==
+  PASS  T-126-A1 暖色滤镜四个键都在解析分支里
+  PASS  T-126-A2 强度夹在 0~60，外部写超大值不会把屏幕糊成一片
+  PASS  T-126-A3 暖黄/琥珀/偏绿三档色值齐备，alpha = 强度×2
+  PASS  T-126-A4 白天（系统浅色）撤掉暖色，跟随系统明暗
+  PASS  T-126-A5 SystemUI 侧不再画暖色，杜绝与宿主层叠成双倍偏色
+  PASS  T-126-A6 只有「无黑块」才收窗，暖色不再影响这条通道
+  PASS  T-126-A8 无障碍覆盖层可见性 = masked 或 warm，护眼常亮
+  PASS  T-126-A9 无障碍侧只在主通道（悬浮窗）失效时兜底画暖色
+  PASS  T-126-A10 只有暖色时也走绘制分支（不会被 masked 短路吃掉）
+  PASS  T-126-A11 Saver 索引 64..67 与默认值齐全
+  PASS  T-126-A12 写盘与差分两处都覆盖 day_off，改设置能真正落盘
+  PASS  T-126-A13 界面有两个入口：滤镜开关 + 白天恢复
+
+结果：1086 通过 / 0 失败
+
+==============================================
+ 4/6 UI 视觉审计（UiContrastTest）
+==============================================
+Note: tests/ui-contrast-test/UiContrastTest.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+== 解析结果 ==
+  dark 18 色 · light 15 色 · 渐变 3 色
+  ink: dark=#E7E8EA light=#1B1D20 · accent: dark=#8DBDB1 light=#3C6F67
+== T-01 深色模式正文可读性 ==
+  PASS  T-01a 正文 vs 背景 ≥ 4.5:1  — #E7E8EA on #131417 = 15.02
+  PASS  T-01b 正文 vs 渐变最亮段仍 ≥ 4.5:1  — 最差 #1A1C21 = 13.90
+  PASS  T-01c 次要文字 vs 卡片面 ≥ 4.5:1  — 9.32
+== T-02 深色模式文字必须是浅色 ==
+  PASS  T-02 onBackground 亮度 ≥ 0.35（不出现黑字）  — #E7E8EA L=0.806
+  PASS  T-02 onSurface 亮度 ≥ 0.35（不出现黑字）  — #E7E8EA L=0.806
+  PASS  T-02 onSurfaceVariant 亮度 ≥ 0.35（不出现黑字）  — #B9BCC2 L=0.502
+  PASS  T-02b InkDark 是浅色  — #E7E8EA
+== T-03 浅色模式正文可读性 ==
+  PASS  T-03a 正文 vs 背景 ≥ 4.5:1  — #1B1D20 on #F6F5F3 = 15.50
+  PASS  T-03b 次要文字 vs 卡片面 ≥ 4.5:1  — 6.86
+== T-04 强调色对比度 ==
+  PASS  T-04a 深色强调色 vs 背景 ≥ 3:1（链接/图标可辨）  — 8.81
+  PASS  T-04b 浅色强调色 vs 背景 ≥ 4.5:1  — 5.26
+  PASS  T-04c 解析到警示橙（深色档）  — #E8A347
+  PASS  T-04d 解析到警示橙（浅色档）  — #9A5B00
+  PASS  T-04e 警示橙 vs 深色底 ≥ 4.5:1  — #E8A347 on #131417 = 8.56
+  PASS  T-04f 警示橙 vs 浅色底 ≥ 4.5:1  — #9A5B00 on #F6F5F3 = 4.98
+== T-05 配色统一在同一色相区间 ==
+  PASS  T-05 深色 primaryContainer 色相在青绿区间 [140°,210°]  — #27463F H=166° S=0.44
+  PASS  T-05 深色 secondary 色相在青绿区间 [140°,210°]  — #7FAFA3 H=165° S=0.27
+  PASS  T-05 深色 secondaryContainer 色相在青绿区间 [140°,210°]  — #233F39 H=167° S=0.44
+  PASS  T-05 深色 tertiaryContainer 色相在青绿区间 [140°,210°]  — #27463F H=166° S=0.44
+  PASS  T-05a 参与判定的彩色数量充足（防解析漏项）  — checked=4
+  色相一览：primaryContainer=166° secondary=165° secondaryContainer=167° tertiaryContainer=166° 
+  PASS  T-05b 强调色中无紫/粉/蓝色相  — 无（均在青绿区间）
+== T-06 底色不用纯黑纯白 ==
+  PASS  T-06a 深色底为近黑而非纯黑  — #131417 L=0.0070
+  PASS  T-06b 浅色底为近白而非纯白  — #F6F5F3 L=0.9137
+  PASS  T-06c 深色渐变不含纯黑/纯白  — #1A1C21
+  PASS  T-06c 深色渐变不含纯黑/纯白  — #111216
+  PASS  T-06c 深色渐变不含纯黑/纯白  — #17181C
+  PASS  T-06d 浅色渐变不含纯黑  — #F9F8F6
+  PASS  T-06d 浅色渐变不含纯黑  — #FFFFFF
+  PASS  T-06d 浅色渐变不含纯黑  — #F0EFEC
+  PASS  T-06e 浅色渐变保留纯白高光（「白丝」质感）  — #F9F8F6 #FFFFFF #F0EFEC
+
+结果：30 通过 / 0 失败
+
+==============================================
+ 5/6 配置层行为（ConfStoreTest）
+==============================================
+== T-01 模式归一 ==
+  PASS  T-01a null → white
+  PASS  T-01b 空串 → white
+  PASS  T-01c 大小写不敏感
+  PASS  T-01d 中文「黑名单」→ black
+  PASS  T-01e 旧值 blacklist → black
+  PASS  T-01f 中文「关闭」→ off
+  PASS  T-01g 旧值 off_list → off
+  PASS  T-01h 未知值 → white（安全侧）
+== T-02 名单文本拆分 ==
+  PASS  T-02a 英文逗号  — [com.a, com.b]
+  PASS  T-02b 两侧空格被去掉
+  PASS  T-02c 空项被丢弃
+  PASS  T-02d 重复项去重
+  PASS  T-02e null/空串 → 空集
+  PASS  T-02f 中文逗号也能分  — [com.a, com.b]
+== T-03 三键解析与旧配置迁移 ==
+  PASS  T-03a 无 list_mode → white
+  PASS  T-03b white 独立解析  — [com.a, com.b]
+  PASS  T-03c black 独立解析  — [com.x]
+  PASS  T-03d 只有旧 blacklist → 仍按 white
+  PASS  T-03e 旧 blacklist 迁移成白名单（v2.7 及更早的真实语义）  — [com.legacy]
+  PASS  T-03f 迁移后黑名单为空  — []
+  PASS  T-03g list_mode=black 生效
+  PASS  T-03h active() 取黑名单  — [com.b]
+  PASS  T-03i 切到黑名单但没写 blacklist → 黑名单为空（不吃旧白名单）  — black=[]
+  PASS  T-03j list_mode=off 生效
+  PASS  T-03k 注释 / 空行 / 无等号行被忽略  — black=[com.b]
+== T-04 多行值编解码 ==
+  PASS  T-04 往返一致：床前明月光
+疑是地上霜
+  PASS  T-04 编码后是单行（不会破坏 conf 分行）  — enc=床前明月光\n疑是地上霜
+  PASS  T-04 往返一致：含\反斜杠\n字面
+  PASS  T-04 编码后是单行（不会破坏 conf 分行）  — enc=含\\反斜杠\\n字面
+  PASS  T-04 往返一致：一行
+  PASS  T-04 编码后是单行（不会破坏 conf 分行）  — enc=一行
+  PASS  T-04 往返一致：
+  PASS  T-04 编码后是单行（不会破坏 conf 分行）  — enc=
+  PASS  T-04 往返一致：中文 · emoji ?…
+  PASS  T-04 编码后是单行（不会破坏 conf 分行）  — enc=中文 · emoji 🌙 · 逗号,与;分号
+  PASS  T-04a 反斜杠被转义  — a\\b
+== T-05 默认配置自洽 ==
+  PASS  T-05a 默认配置含 list_mode
+  PASS  T-05b 默认模式为 white  — white
+  PASS  T-05c 默认两份名单都为空
+  PASS  T-05d 默认配置同时写出两份名单键
+
+结果：40 通过 / 0 失败
+
+==============================================
+ 6/6 双引擎：名单真源 / 引擎让位 / 遮盖几何 / 接线（EngineTest）
+==============================================
+== 1/6 名单判定唯一真源 ==
+  PASS  白名单命中 → 豁免  — com.a
+  PASS  白名单未命中 → 干预  — com.b
+  PASS  白名单空集 → 全干预
+  PASS  黑名单命中 → 干预  — com.a
+  PASS  黑名单未命中 → 豁免  — com.b
+  PASS  黑名单空集 → 退回全干预  — 防误判为失效
+  PASS  off → 忽略名单照常干预  — com.a
+  PASS  off + 空集 → 仍干预  — com.b
+  PASS  前台未知 + 白名单 → 保守干预  — null pkg
+  PASS  前台未知 + 黑名单 → 不干预  — null pkg
+  PASS  非法模式 → 按白名单  — com.a
+  PASS  总开关关闭 → 不干预  — masterOn=false
+  PASS  总开关开启 → 按名单  — masterOn=true
+  PASS  ListRules 与 Config.shouldIntervene 结论一致  — 6 组组合
+  PASS  空黑名单被标为「兜底全干预」  — 供 UI 解释
+  PASS  off 模式被标为「兜底全干预」
+  PASS  非空白名单不是兜底
+
+== 2/6 引擎归一与让位 ==
+  PASS  缺键 → lsposed  — 向后兼容
+  PASS  空串 → lsposed
+  PASS  overlay 原样
+  PASS  别名 a11y → overlay  — 含空格大写
+  PASS  别名 accessibility
+  PASS  中文「无障碍」
+  PASS  未知值 → lsposed  — 不猜成 overlay
+  PASS  overlay 引擎下 Hook 不干预  — 避免双重处理
+  PASS  切回 lsposed 后 Hook 恢复
+  PASS  默认配置含 engine=lsposed
+  PASS  不再写 shizuku_assist  — 无消费方的字段不留
+  PASS  不再写 shizuku_hide_bar  — 改为不落盘的手动动作
+
+== 3/6 遮盖几何 ==
+  PASS  状态栏 80px 全宽贴顶  — [0,0 → 1080,80]
+  PASS  状态栏异常高度直接拒绝（不夹到 1/4 继续涂黑）  — null
+  PASS  高度为 0 → 不遮  — null
+  PASS  竖屏底部导航栏  — [0,2352 → 1080,2400]
+  PASS  横屏右侧三键  — [2352,0 → 2400,1080]
+  PASS  横屏左侧（少数 ROM）  — [0,0 → 48,1080]
+  PASS  导航栏异常厚度直接拒绝（不夹到 1/3 继续涂黑）  — null
+  PASS  系统上报状态栏被采用  — [0,0 → 1080,120]
+  PASS  系统上报整屏 → 拒绝采用  — 防止涂黑主要内容
+  PASS  越界上报 → 拒绝  — 夹紧后仍过大
+  PASS  底部条判为 NAV_BOTTOM
+  PASS  右侧条判为 NAV_RIGHT
+  PASS  中间区域判不出侧边  — 返回 -1
+  PASS  过小区域判为空  — 1px 线不算生效
+  PASS  正常区域非空
+
+== 4/6 接线检查 ==
+  PASS  用无障碍覆盖层窗口类型  — 唯一能盖住系统栏的合法途径
+  PASS  窗口不可触摸  — 漏了会导致整屏触摸被吞
+  PASS  窗口延伸到状态栏区域  — 漏了盖不到状态栏
+  PASS  不吃 inset  — Android 11+ 必需
+  PASS  允许覆盖刘海区
+  PASS  灭屏停手  — 省电 + 避免锁屏黑边
+  PASS  锁屏停手
+  PASS  遮盖引擎尊重 engine 配置  — 防止与 Hook 双重处理
+  PASS  Shizuku newProcess 走反射  — 13.x 已改为 private
+  PASS  关闭无障碍时精确剔除自己  — 不用 sed，避免正则误伤
+  PASS  保留状态栏恢复入口  — 实验能力必须有回退
+  PASS  LSPosed 探测路径
+  PASS  无障碍状态读 Secure 设置
+  PASS  LSPosed 痕迹由 su 读取  — /data/adb 是 0700，应用进程 stat 不到
+  PASS  不再用 File.exists 判 /data/adb  — v2.6.0 的误判源
+  PASS  root 分三态  — 未授权不能报成「无 root」
+  PASS  探测结果可作废  — 重新检测的前提
+  PASS  有运行方式卡片定义
+  PASS  运行方式卡已下沉 home-engine 二级页且首页有入口（定义即被展示）  — 定义不等于展示
+  PASS  无 root 时给一键切换  — 避免只报错不给出路
+  PASS  引擎常量与配置层共用
+  PASS  无障碍卡片下有「关闭也要开无障碍」提示
+  PASS  关闭提示与要求逐字一致  — 「然后关闭下方总开关」是操作顺序，不能省
+  PASS  关闭提示用橙色警示色  — 不能混用代表可用的雾青
+  PASS  重新检测会作废缓存
+  PASS  首页有「系统界面是旧版」提示块
+  PASS  重新检测会作废 Hook 版本缓存
+  PASS  root 未授权时不探 Hook 版本  — 否则首屏会白等 8 秒 su 超时
+  PASS  清单声明无障碍服务权限
+  PASS  服务带无障碍 intent-filter
+  PASS  服务挂配置 xml
+  PASS  注册 Shizuku binder 中继  — 缺了拿不到授权
+  PASS  queries 声明 Shizuku 包  — Android 11+ 必需
+  PASS  声明可读交互窗口  — getWindows() 生效前提
+  PASS  声明可读窗口内容
+  PASS  作用域含快手/B站两个主包（真隐藏已接入）
+  PASS  作用域已启用真机实证渠道包与常见变体（v2.8.0 修复变体不注入）  — item 数=13
+  PASS  功能页四入口里点名快手 / B站（v3.4.2 单 App 页）
+  PASS  快手/B站各有真实开关子页（区域开关仍然独立）
+  PASS  遮盖引擎下子页磁贴置灰（能力边界如实呈现）
+  PASS  旧占位文案已清除（说明卡非占位、不写「尚未支持」）
+  PASS  功能页如实写明直播 / 白名单豁免与内容区保护
+
+== 5/6 root 与 LSPosed 探测 ==
+  PASS  id -u 输出 0 判为已授权
+  PASS  id -u 输出 2000 判为无 root
+  PASS  空输出判为无 root
+  PASS  id 的完整输出不误判  — 只认纯数字行
+  PASS  无分段也能解析
+  PASS  zygisk_lsposed 目录命中
+  PASS  JingMatrix 的目录名命中  — 模块 ID 各分支不统一
+  PASS  lspd 运行时目录命中
+  PASS  Manager 包命中  — 非寄生模式
+  PASS  无关模块不误判
+  PASS  空痕迹判为未安装
+  PASS  无分段输出判为未安装
+  PASS  通配兜住各分支模块名
+  PASS  模块 ID 被改过时读 module.prop 兜底
+  PASS  输出分段，避免多行混淆
+  PASS  源码不再直接 stat /data/adb
+
+== 6/6 系统界面 Hook 版本判定 ==
+  PASS  单行 pid + 启动时刻可解析
+  PASS  多进程取启动最早的主进程
+  PASS  空输出判为探不到
+  PASS  null 判为探不到
+  PASS  只有分段标记时判为探不到  — 没匹配到系统界面进程
+  PASS  非数字行不参与解析
+  PASS  缺启动时刻的行不参与解析
+  PASS  进程比 APK 早 10 分钟 → 旧版
+  PASS  进程比 APK 晚 1 分钟 → 新版
+  PASS  容差内（装完 2 秒重启）不误报旧版
+  PASS  容差内（进程早 2 秒）不误报旧版
+  PASS  读不到安装时间 → 不判定
+  PASS  读不到进程时间 → 不判定
+  PASS  按包名找系统界面进程
+  PASS  用 /proc 目录时间当启动时刻
+  PASS  脚本有完成标记，便于区分「没杀到」与「没执行」
+  PASS  重启用 kill -9  — TERM 可能被系统界面拦住不退出
+  PASS  判定不依赖 logcat 命令  — 用户不开日志就失效
+  PASS  提示文案直指原因
+  PASS  提示里带一键重启  — 只告诉原因不给按钮等于把事推回给用户
+
+----------------------------------------------
+通过 122 项，失败 0 项
+
+==============================================
+ 7/7 门控状态机靶场（GateStateMachineTest · T-50）
+==============================================
+== T-50 ThhLiveGate 门控状态机靶场 ==
+  PASS  T-50-B1 首次命中不进（stable=false, hit=1）  — stable=false hit=1
+  PASS  T-50-B2 连续 2 次命中进入隐藏（stable=true, hit=2）  — stable=true hit=2
+  PASS  T-50-B3 单帧抖动仍隐藏（stable=true, miss=1）  — stable=true miss=1
+  PASS  T-50-B4 抖动后恢复命中保持隐藏（hit=1, miss=0）  — hit=1 miss=0
+  PASS  T-50-B5 再次单帧仍不释放（stable=true, miss=1）  — miss=1
+  PASS  T-50-B5b 连续 2 帧不满足仍隐藏（miss=2）  — miss=2
+  PASS  T-50-B6 连续 3 帧不满足恢复（stable=false, miss=3）  — stable=false miss=3
+  PASS  T-50-B7 恢复后可再次进入，未挂死（hit=1）  — hit=1
+  PASS  T-50-B8 窗口内连发 3 次不计数（miss=0）  — miss=0
+  PASS  T-50-B9a reset 前 stable=true
+  PASS  T-50-B9 硬复位全清（output=false, hit=0, miss=0）  — stable=false hit=0 miss=0
+  PASS  T-50-C 门控常量锁定（2/3/500/4000）  — E=2 X=3 W=500 G=4000
+
+结果：12 通过 / 0 失败
+
+
+==============================================
+ 8/8 通用静态区判定（StaticGuardTest · 护屏 v2）
+==============================================
+StaticGuardTest —— 通用静态区判定
+  PASS  0ms -> NONE
+  PASS  89.999s -> NONE  — 差 1ms 都不许动
+  PASS  90s -> SHIFT
+  PASS  599.999s -> SHIFT
+  PASS  10min -> DIM
+  PASS  1_799_999 -> DIM
+  PASS  30min -> MASK
+  PASS  90s 连续静止 -> SHIFT  — [com.ss.android.ugc.aweme [0,0][1080,120] action=1 stable=90000ms]
+  PASS  30s 静止 -> NONE
+  PASS  位移 200px -> 计时归零  — [com.a [200,0][1280,120] action=0 stable=0ms]
+  PASS  断档 20s -> 计时归零  — [com.a [0,0][1080,120] action=0 stable=0ms]
+  PASS  切 App -> 计时归零
+  PASS  在场时 track=1  — count=1
+  PASS  缺席 1 帧仍保留  — count=1
+  PASS  缺席 2 帧后清除  — count=0
+  PASS  抑制表命中 -> NONE
+  PASS  上下相接 -> 合成一块  — [[0,0][100,100]]
+  PASS  包含关系 -> 合成一块  — [[0,0][300,300]]
+  PASS  互不相干 -> 保持两块  — [[0,0][100,100], [400,400][500,500]]
+  PASS  10x10 忽略  — size=0
+
+结果：PASS 20 / FAIL 0
+
+全部套件通过。

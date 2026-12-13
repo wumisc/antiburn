@@ -111,10 +111,20 @@ public final class EyeWarmOverlay {
      * 用户调了强度/色调之后窗口却不变色，看起来又像「没做」。</p>
      */
     static int color(Context ctx) {
+        return color(ctx, true);
+    }
+
+    /** 设置页样张用：不按作用范围过滤，否则「仅视频 App」模式下样张会是全白。 */
+    static int previewColor(Context ctx) {
+        return color(ctx, false);
+    }
+
+    private static int color(Context ctx, boolean gateScope) {
         boolean on = true;
         int strength = 30;
         int tone = 0;
         boolean dayOff = false;
+        int scope = 0;
         try {
             String text = ConfStore.readMirror();
             if (text != null) {
@@ -130,13 +140,19 @@ public final class EyeWarmOverlay {
                         case "eye_warm_strength": strength = parseInt(v, strength); break;
                         case "eye_warm_tone": tone = parseInt(v, tone); break;
                         case "eye_warm_day_off": dayOff = "1".equals(v); break;
+                        case "eye_warm_scope": scope = parseInt(v, scope); break;
                         default: break;
                     }
                 }
             }
         } catch (Throwable ignored) {
         }
+        // v3.6.4：默认「仅视频 App」，暖色由宿主进程里的 WarmLayer 画，
+        // 这里（全局悬浮窗）只在用户显式选「全部界面」时才开。
         if (!on || strength <= 0) {
+            return 0;
+        }
+        if (gateScope && scope != 1) {
             return 0;
         }
         if (dayOff && ctx != null) {
