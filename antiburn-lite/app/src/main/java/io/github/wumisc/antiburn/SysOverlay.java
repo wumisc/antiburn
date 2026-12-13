@@ -73,6 +73,9 @@ final class SysOverlay {
         if (show && kind != VideoApps.Kind.NONE && Config.enableSysOverlay) {
             mask = Config.appAreaMask(kind);
         }
+        // v3.6.3：暖色层整体搬出 SystemUI —— 由宿主进程的 EyeWarmOverlay 用一张
+        // 全屏悬浮窗覆盖所有 App。这里只剩「视频 App 固定区域盖黑」这一件事，
+        // 少一条跨进程的通道，也就不存在两层暖色叠成双倍偏色的问题。
         if (mask == 0) {
             if (attached && view != null && view.getVisibility() != View.GONE) {
                 view.setVisibility(View.GONE);
@@ -83,7 +86,9 @@ final class SysOverlay {
 
         try {
             int[] wh = screenSize(ctx);
-            List<int[]> rects = AppRegions.rects(wh[0], wh[1], topInset, mask);
+            List<int[]> rects = mask == 0
+                    ? Collections.<int[]>emptyList()
+                    : AppRegions.rects(wh[0], wh[1], topInset, mask);
             if (rects.isEmpty()) {
                 return;
             }
@@ -106,6 +111,17 @@ final class SysOverlay {
             }
         } catch (Throwable t) {
             fail("tick", t);
+        }
+    }
+
+    /** 屏幕是否亮着。读不到一律按「亮」处理 —— 宁可多画一帧，也不要白天突然不偏色。 */
+    private static boolean screenInteractive(Context ctx) {
+        try {
+            android.os.PowerManager pm =
+                    (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            return pm == null || pm.isInteractive();
+        } catch (Throwable t) {
+            return true;
         }
     }
 
@@ -239,6 +255,10 @@ final class SysOverlay {
             paint.setStyle(Paint.Style.FILL);
             paint.setAntiAlias(false);
             setWillNotDraw(false);
+            // 与无障碍覆盖层一致：只压像素，不进读屏、不吃焦点。
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            setFocusable(false);
+            setClickable(false);
         }
 
         void setRects(List<int[]> next) {

@@ -22,6 +22,11 @@
          不上传任何本机信息。断网时回落到缓存 / 内置快照。 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- v3.6.3：护眼暖色层。宿主进程自己挂一张全屏、不吃触摸的悬浮窗，
+         这样暖色不依赖 LSPosed 作用域，也不需要 SystemUI 被注入。
+         用户需在「显示在其他应用上层」里手动放行，设置页有直达入口。 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- Android 11+ 包可见性兜底：即使部分 ROM 不授予「获取应用列表」，
          至少能列出带桌面入口的应用，白名单选择页不会一片空白。 -->
     <queries>

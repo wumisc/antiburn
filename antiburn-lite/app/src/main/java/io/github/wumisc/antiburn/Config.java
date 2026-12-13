@@ -173,6 +173,22 @@ public final class Config {
      */
     public static volatile boolean eyeDarkFollow = true;
     /**
+     * v3.6.2：护眼暖色滤镜。全屏叠一层低不透明的暖色，压掉屏幕里的蓝光峰值。
+     *
+     * <p>与深色跟随（换主题）是两条独立通道：深色跟随要求 App 在 LSPosed 作用域内，
+     * 暖色滤镜不要求，任何 App 都覆盖 —— 这正是「装了护眼模块却看不到偏色」的缺口。</p>
+     */
+    public static volatile boolean eyeWarm = true;
+    /** 暖色层不透明度档位（0~60），0 = 不画。默认 30，约 23% 不透明。 */
+    public static volatile int eyeWarmStrength = 30;
+    /** 色调：0 暖黄 / 1 琥珀 / 2 偏绿。 */
+    public static volatile int eyeWarmTone = 0;
+    /**
+     * 系统浅色（白天）时不叠暖色，恢复原样。默认 false —— 装完就该看得见偏色，
+     * 白天自动撤掉只是可选项；默认撤掉会让用户以为「护眼根本没做」。
+     */
+    public static volatile boolean eyeWarmDayOff = false;
+    /**
      * v3.2.7：超级岛 / 焦点通知联动（缺键按 true）。
      *
      * <p>开启后，SystemUI 收到焦点通知（HyperIsland 生成的岛、原生超级岛）时，
@@ -736,6 +752,9 @@ public final class Config {
                 // v3.6.0：静音三键 + 呈现方式 + 触摸宽限，排障时一眼看全
                 + " v309=" + bits(enableKsMute, enableDramaMute, enableBiliMute)
                 + " mm=" + muteMode + " tg=" + touchGrace + " adp=" + (adaptive ? "1" : "0")
+                // v3.6.2：暖色滤镜（开关 / 强度 / 色调 / 白天关闭）
+                + " wm=" + (eyeWarm ? "1" : "0") + eyeWarmStrength + "/" + eyeWarmTone
+                + (eyeWarmDayOff ? "d" : "-")
                 + " ver=" + BuildConfig.VERSION_NAME + staleTag());
     }
 
@@ -891,6 +910,9 @@ public final class Config {
         boolean sba = statusBarAlwaysHide;
         boolean scl = statusClockOn, sic = statusIconsOn, snh = statusNotifyHide;
         boolean edf = eyeDarkFollow;
+        boolean ewarm = eyeWarm;
+        int ewStr = eyeWarmStrength, ewTone = eyeWarmTone;
+        boolean ewDay = eyeWarmDayOff;
         boolean isl = enableIslandLink;
         boolean lyc = enableLyricLink;
         String style = uiStyle;
@@ -1009,6 +1031,10 @@ public final class Config {
                 case "status_icons_on": sic = "1".equals(v); break;
                 case "status_notify_hide": snh = "1".equals(v); break;
                 case "eye_dark_follow": edf = "1".equals(v); break;
+                case "eye_warm":              ewarm = "1".equals(v); break;
+                case "eye_warm_strength":     ewStr = parseInt(v, ewStr); break;
+                case "eye_warm_tone":         ewTone = parseInt(v, ewTone); break;
+                case "eye_warm_day_off":      ewDay = "1".equals(v); break;
                 case "enable_log": lg = "1".equals(v); break;
                 // v2.8.4：暂停生效。配置里即使还是 1（v2.8.2/2.8.3 写进去的），
                 // 也不再生效 —— 否则用户升级后照样被黑块盖住。
@@ -1068,6 +1094,10 @@ public final class Config {
         statusIconsOn = sic;
         statusNotifyHide = snh;
         eyeDarkFollow = edf;
+        eyeWarm = ewarm;
+        eyeWarmStrength = Math.max(0, Math.min(60, ewStr));
+        eyeWarmTone = Math.max(0, Math.min(2, ewTone));
+        eyeWarmDayOff = ewDay;
         enableIslandLink = isl;
         enableLyricLink = lyc;
         engine = ConfStore.normEngine(engRaw);
@@ -1262,6 +1292,37 @@ public final class Config {
      *  避免两处各自维护列表导致「App 写 hyperos、模块读成 aosp」。 */
     private static String normStyle(String v) {
         return UiStyle.norm(v);
+    }
+
+    /**
+     * v3.6.2：算出应该叠在屏幕上的暖色 ARGB，0 表示不画。
+     *
+     * <p>只做计算，不碰窗口：SystemUI 覆盖层与无障碍覆盖层共用这一份色值，
+     * 颜色与强度永远一致，不会出现「一处黄一处绿」。</p>
+     */
+    public static int eyeWarmArgb(android.content.Context ctx) {
+        if (!eyeWarm || eyeWarmStrength <= 0) {
+            return 0;
+        }
+        if (eyeWarmDayOff && ctx != null) {
+            try {
+                android.content.res.Configuration c = ctx.getResources().getConfiguration();
+                boolean night = (c.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+                if (!night) {
+                    return 0;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        int base;
+        switch (eyeWarmTone) {
+            case 1: base = 0xFFFF9A3C; break;   // 琥珀：更深的橙
+            case 2: base = 0xFF7FD17F; break;   // 偏绿：压红，绿通道留亮
+            default: base = 0xFFFFB45C; break;  // 暖黄
+        }
+        int a = Math.min(255, Math.max(0, eyeWarmStrength) * 2);
+        return (a << 24) | (base & 0x00FFFFFF);
     }
 
     private static int parseInt(String s, int def) {

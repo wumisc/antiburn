@@ -275,6 +275,12 @@ public final class GuardService extends Service {
             });
         } catch (Throwable ignored) {
         }
+        // v3.6.3：把护眼暖色层一起带起来。窗口挂在主线程，失败只记一行，
+        // 绝不因为「少了悬浮窗权限」影响前台服务本身。
+        try {
+            EyeWarmOverlay.sync(this);
+        } catch (Throwable ignored) {
+        }
         handler.removeCallbacks(tick);
         handler.postDelayed(tick, REFRESH_MS);
         // v3.2.14：日志自动补录与通知刷新各自独立排期，互不影响节流。
@@ -291,6 +297,11 @@ public final class GuardService extends Service {
     @Override
     public void onDestroy() {
         instance = null;
+        // v3.6.3：服务没了，暖色窗口也没必要留着占一层合成。
+        try {
+            EyeWarmOverlay.release();
+        } catch (Throwable ignored) {
+        }
         handler.removeCallbacks(tick);
         handler.removeCallbacks(logSync);
         // v3.2.25：不是用户点的停止，就补一刀 45 秒后的自动拉起。

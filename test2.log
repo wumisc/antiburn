@@ -1,0 +1,180 @@
+==============================================
+ 1/6 名单模式 + 界面结构（ListModeTest）
+==============================================
+== T-01 白名单：命中即豁免 ==
+  PASS  T-01a 命中→不干预  — false
+  PASS  T-01b 未命中→干预  — true
+  PASS  T-01c 空名单→全干预  — true
+== T-02 黑名单：仅命中才干预 ==
+  PASS  T-02a 命中→干预  — true
+  PASS  T-02b 未命中→豁免  — false
+== T-03 黑名单空集必须退回全干预（防「模块看起来坏了」）==
+  PASS  T-03 空黑名单→干预  — true
+== T-04 off：忽略名单 ==
+  PASS  T-04a off 命中仍干预  — true
+  PASS  T-04b off 未命中仍干预  — true
+== T-05 总开关优先于一切模式 ==
+  PASS  T-05 关闭总闸→不干预  — false
+== T-06 空包名不参与命中 ==
+  PASS  T-06a white + null 包名→干预  — true
+  PASS  T-06b black + null 包名→豁免  — false
+== T-07 normMode 归一 ==
+  PASS  T-07a null→white  — white
+  PASS  T-07b 空→white  — white
+  PASS  T-07c 未知值→white  — white
+  PASS  T-07d 大小写+空白  — black
+  PASS  T-07e 中文别名  — black
+  PASS  T-07f 关闭→off  — off
+== T-08 readLists 解析 ==
+  PASS  T-08a 三键各自独立  — white w=[com.a, com.b] b=[com.c]
+  PASS  T-08b white 取白名单  — [com.a, com.b]
+  PASS  T-08c black 取黑名单  — [com.c, com.d]
+== T-09 旧配置迁移（无 list_mode）==
+  PASS  T-09a 缺模式→white（行为不变）  — white
+  PASS  T-09b 白名单内容保留  — [com.a]
+  PASS  T-09c 只有旧别名键→仍按 white  — white
+  PASS  T-09d 旧别名迁移进白名单  — [com.legacy]
+  PASS  T-09e 不留残留黑名单  — []
+== T-10 真实 parse：模式与名单一次性提交 ==
+  PASS  T-10a white 取白名单  — white [com.b, com.a]
+  PASS  T-10b black 取黑名单  — black [com.c]
+  PASS  T-10c 切 black 时目标键缺失→空集，不带入旧内容  — []
+  PASS  T-10d 空黑名单仍全干预  — true
+  PASS  T-10e off 忽略名单  — off []
+== T-11 真实 parse：旧配置升级后行为不变 ==
+  PASS  T-11a 无 list_mode→white  — white
+  PASS  T-11b 白名单原样保留  — [com.old]
+  PASS  T-11c 旧白名单仍然豁免  — false
+  PASS  T-11d 旧别名 blacklist 迁进白名单  — white [com.alias]
+== T-12 写键 / 解析键 / 默认配置 三者一致 ==
+  PASS  T-12a ConfStore 定义 list_mode
+  PASS  T-12b MainActivity 写入 list_mode
+  PASS  T-12c Config 解析 list_mode
+  PASS  T-12a ConfStore 定义 whitelist
+  PASS  T-12b MainActivity 写入 whitelist
+  PASS  T-12c Config 解析 whitelist
+  PASS  T-12a ConfStore 定义 blacklist
+  PASS  T-12b MainActivity 写入 blacklist
+  PASS  T-12c Config 解析 blacklist
+  PASS  T-12d 默认配置含 list_mode
+  PASS  T-12e App 不再删除 blacklist 键（它已是独立名单）
+  PASS  T-12f Hook 侧不再把 blacklist 当别名收集
+  PASS  T-12g 旧字段 whitelist 已彻底改名
+== T-13 切模式必须与两份名单同批落盘 ==
+  PASS  T-13a 切模式写 list_mode
+  PASS  T-13b 同批写 whitelist（防被当成空集）
+  PASS  T-13c 同批写 blacklist（防被当成空集）
+  PASS  T-13d 选择页接收模式参数
+  PASS  T-13e 选择页只改当前那份名单
+  PASS  T-13f 不再调用只认白名单的旧接口
+  PASS  T-13g 选择页标题不再硬编码白名单
+== T-14 AbStateSaver 索引对齐 ==
+  PASS  T-14a AbState 字段数(68) == Saver 保存项数(68)
+  PASS  T-14b 最大索引(67) == 字段数-1
+== T-15 界面唯一入口 / 开关可达 ==
+  PASS  T-15a 名单卡片全 App 只出现 1 处  — 调用点=1
+  PASS  T-15b 功能页不再重复渲染名单卡片
+  PASS  T-15c 功能页不再引用名单文本
+  PASS  T-15d 通用二级页已无「状态栏偏移」开关（像素微移改内置常开）
+  PASS  T-15e 周期时间在功能首页 + 弹窗小窗
+  PASS  T-15f 导航栏接收连续页进度
+  PASS  T-15g 进度源含页内偏移（否则仍是整页跳）
+  PASS  T-15h 导航栏用 snap 驱动指示器（非弹簧插值）
+  PASS  T-15i 动画引擎暴露连续置位入口
+== T-16 真实 parse：快手/B站新旧键迁移优先级 ==
+  PASS  T-16a 旧共用键只迁移给快手（B站底部区已删）  — ks=true bili=false
+  PASS  T-16b 新键 0 在前、旧键 1 在后：两个开关均保持关闭  — ks=false bili=false
+  PASS  T-16c 旧键 1 在前、新键 0 在后：结果与顺序无关  — ks=false bili=false
+  PASS  T-16d B站底部键即便写 1 也不生效（区域已删除，不留假开关）  — ks=false bili=false
+  PASS  T-16e 快手开启、B站关闭：独立状态双向成立  — ks=true bili=false
+  PASS  T-16f 快手独立键照旧生效；B站 只剩右侧，top/corner 一律不生效  — right/top/corner 均符合预期
+== T-17 直播暂停信号真实逻辑 ==
+  PASS  T-17a 当前前台包匹配且在有效期内：暂停成立
+  PASS  T-17b 前台包不同（快手等）：不暂停
+  PASS  T-17c 超过 15 秒未心跳：自动失效
+  PASS  T-17d 时间戳晚于当前时刻（时钟异常）：不暂停
+  PASS  T-17e 红果直播间同样生效（用户明确要求两应用一致）
+  PASS  T-17f 退出直播写入 0：立即恢复，不等过期
+  PASS  T-17g 空包名 / 损坏内容：按无信号处理（不误停）
+  PASS  T-17h 文件不存在：按无信号处理
+
+结果：79 通过 / 0 失败
+
+==============================================
+ 2/6 厂商适配（UiStyleTest）
+==============================================
+== T-01 七个合法 id 原样归一 ==
+  PASS  T-01 hyperos  — norm -> hyperos
+  PASS  T-01 magicos  — norm -> magicos
+  PASS  T-01 coloros  — norm -> coloros
+  PASS  T-01 originos  — norm -> originos
+  PASS  T-01 harmonyos  — norm -> harmonyos
+  PASS  T-01 flyme  — norm -> flyme
+  PASS  T-01 aosp  — norm -> aosp
+== T-02 大小写 / 空白归一 ==
+  PASS  T-02a 空白+大写  — ' HyperOS ' -> hyperos
+  PASS  T-02b 制表+换行  — -> harmonyos
+== T-03 脏值 / 空 / null 一律回退 aosp ==
+  PASS  T-03 null  — -> aosp
+  PASS  T-03   — -> aosp
+  PASS  T-03      — -> aosp
+  PASS  T-03 miui  — -> aosp
+  PASS  T-03 oneui  — -> aosp
+  PASS  T-03 flymeos  — -> aosp
+  PASS  T-03 aosp1  — -> aosp
+  PASS  T-03 <script>  — -> aosp
+== T-04 aosp 不避让中置胶囊、其余五家避让 ==
+  PASS  T-04a aosp guardCenter=false
+  PASS  T-04 hyperos guardCenter=true
+  PASS  T-04 magicos guardCenter=true
+  PASS  T-04 coloros guardCenter=true
+  PASS  T-04 originos guardCenter=true
+  PASS  T-04 harmonyos guardCenter=true
+  PASS  T-04 flyme guardCenter=true
+== T-05 六家参数确实差异化（不再是非 aosp 全等价）==
+        hyperos -> true/11/62
+        magicos -> true/10/58
+        coloros -> true/8/54
+        originos -> true/10/60
+        harmonyos -> true/9/56
+        flyme -> true/7/40
+        aosp -> false/0/0
+  PASS  T-05 七个 id 参数互不相同  — 实际 7 种：[true/11/62, true/10/58, true/8/54, true/10/60, true/9/56, true/7/40, false/0/0]
+== T-06 describe 含归一 id 且参数落在合理区间 ==
+  PASS  T-06 hyperos  — hyperos guard=true tol=11% width=62%
+  PASS  T-06 magicos  — magicos guard=true tol=10% width=58%
+  PASS  T-06 coloros  — coloros guard=true tol=8% width=54%
+  PASS  T-06 originos  — originos guard=true tol=10% width=60%
+  PASS  T-06 harmonyos  — harmonyos guard=true tol=9% width=56%
+  PASS  T-06 flyme  — flyme guard=true tol=7% width=40%
+  PASS  T-06 aosp  — aosp guard=false tol=0% width=0%
+  PASS  T-06 脏值 describe 归一  — aosp guard=false tol=0% width=0%
+== T-07 源码级：IDS 与 UI_STYLE_LABELS 七个 id 一致 ==
+  PASS  T-07 UI 标签 id 集合 == UiStyle.IDS  — labels=[hyperos, magicos, coloros, originos, harmonyos, flyme, aosp] IDS=[hyperos, magicos, coloros, originos, harmonyos, flyme, aosp]
+== T-08 源码级：App 与 Config 的归一都委托 UiStyle（防两份列表漂移）==
+  PASS  T-08a Config.normStyle 委托 UiStyle
+  PASS  T-08b AbConf.normUiStyle 委托 UiStyle
+  PASS  T-08c AbConf.UI_STYLE_IDS 复用 UiStyle.IDS
+== T-09 源码级：App 写入的 conf key == Config.parse 的 case ==
+  PASS  T-09 App 写入的 enable_* 都被 Config.parse 识别  — app=45 parse=49 未被解析=[]
+== T-10 机型自动识别（首次加载用）==
+  PASS  T-10a 魅族 → flyme  — flyme
+  PASS  T-10b 只有厂商字段也能认出
+  PASS  T-10c 小米/红米 → hyperos
+  PASS  T-10d 荣耀 → magicos
+  PASS  T-10e 一加/OPPO → coloros
+  PASS  T-10f vivo/iQOO → originos
+  PASS  T-10g 华为 → harmonyos
+  PASS  T-10h 原生/未知 → aosp
+  PASS  T-10i 全空 → aosp（JVM 下不 NPE）
+
+== 结果：47 passed, 0 failed ==
+
+==============================================
+ 3/6 全功能矩阵审计（FeatureAuditTest）
+==============================================
+tests/feature-audit-test/FeatureAuditTest.java:6068: error: incompatible types: String cannot be converted to Path
+            String man126 = stripComments(read(manifest));
+                                               ^
+Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
+1 error

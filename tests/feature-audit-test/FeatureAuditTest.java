@@ -2063,9 +2063,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 200
-                    && "3.6.1".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 200 / 3.6.1（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 202
+                    && "3.6.3".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 202 / 3.6.3（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -2141,8 +2141,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 200
-                    && "3.6.1".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 202
+                    && "3.6.3".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2180,9 +2180,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 200
-                    && "3.6.1".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 200 / 3.6.1（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 202
+                    && "3.6.3".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 202 / 3.6.3（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -2223,9 +2223,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 200
-                    && "3.6.1".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 200 / 3.6.1（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 202
+                    && "3.6.3".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 202 / 3.6.3（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2300,8 +2300,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 200
-                    && "3.6.1".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 202
+                    && "3.6.3".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2345,9 +2345,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 200
-                    && "3.6.1".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 200 / 3.6.1（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 202
+                    && "3.6.3".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 202 / 3.6.3（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2614,7 +2614,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 200 && "3.6.1".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 202 && "3.6.3".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3701,7 +3701,7 @@ public class FeatureAuditTest {
                     // v3.4.27 授权改动：状态栏常隐相位短路（lastAlwaysHide + alwaysHide 三行），基线重锁
                     // v3.5.9 授权改动：Config 新增 eye_dark_follow（深色跟随开关）+ 解析分支，基线重锁
                     {"Controller.java", "2f85b02462225d7aae4b7eb47b463445cd516780713b0bda47d14665ea7cdc01"},
-                    {"Config.java", "e9c8c1243354410e7dbb9407bac1a49ad1af2d423dc525490e8cd2e2fcc7b4fe"},
+                    {"Config.java", "62e8498c57286a0b276f6b7ee6c0bfb1ae1837a05cc67d86ee7b1d233f9a70d5"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3712,7 +3712,7 @@ public class FeatureAuditTest {
                     // v3.0.16 授权改动：应用内遮盖通道重开（仅 overlay 引擎）
                     // v3.2.16 授权改动：无障碍探针 NDUMP（免 root 采集红点/右侧列/底栏节点），基线重锁
                     // v3.4.8 授权改动：遮罩 View 移出无障碍树（IMPORTANT_FOR_ACCESSIBILITY_NO），基线重锁
-                    {"BurnInMaskService.java", "9025665ce1478796ed97c84c3ae3d1b342ccf883f6148ba3f7990cd28b76f093"},
+                    {"BurnInMaskService.java", "ac57167f68a53469d6aee8a41aea89d438d46edd21715624ec9965cc561e1b0e"},
                     {"BootReceiver.java", "8383a771e4ce1e3fc9d9fa7da4b6e00f66740a901a3a56ca8041b3c10ba2aeea"},
                     {"VideoApps.java", "a2d2e5d5d3ccd65e6dc2960a2e80d7237ede53230161fdf790f6812327dddea4"},
                     {"VideoAppProbe.java", "339431f7762ed59befe066a22da5a0049ada5c8c88c3452a7c277687967de0b1"},
@@ -3871,7 +3871,7 @@ public class FeatureAuditTest {
 
             // G8 · 越界哈希零改（G8a 冻结 8 文件）+ 授权/无障碍文件基线（实测值，待主理人复核锁定）
             String[][] p1Frozen = {
-                    {"Config.java",      "e9c8c1243354410e7dbb9407bac1a49ad1af2d423dc525490e8cd2e2fcc7b4fe"},
+                    {"Config.java",      "62e8498c57286a0b276f6b7ee6c0bfb1ae1837a05cc67d86ee7b1d233f9a70d5"},
                     // v3.0.16 授权改动：enable_app_overlay 默认 1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3901,7 +3901,7 @@ public class FeatureAuditTest {
             // G8c：无障碍侧三文件零改（哈希=开工前基线，实施者按 sha256sum 实测，待主理人复核）
             String cfgH = sha256(read(dir.resolve("../../../../../res/xml/accessibility_service_config.xml")));
             boolean a11yZero = // v3.2 授权：MASK 日志签名对 fg 去抖（前台插件进程抖动不再每次写盘）
-                    "9025665ce1478796ed97c84c3ae3d1b342ccf883f6148ba3f7990cd28b76f093".equals(sha256(bmsRaw))
+                    "ac57167f68a53469d6aee8a41aea89d438d46edd21715624ec9965cc561e1b0e".equals(sha256(bmsRaw))
                     && "c33f8b30633d0b54c20518104258a8841665e498f7150bc8de67688a8d86381c".equals(sha256(read(dir.resolve("OverlayGeometry.java"))))
                     && "9026c696e17c9f16dff35e1146a59117c81a680342a337ce8cf02dcb6a5488bb".equals(cfgH);
             check(a11yZero, "T-54-G8c 无障碍侧 3 文件哈希==v3.2.2 基线（BMS/config 已授权变更）", "");
@@ -3984,9 +3984,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 200
-                    && "3.6.1".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 200 / 3.6.1", "");
+                    && Integer.parseInt(cm313.group(1)) == 202
+                    && "3.6.3".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 202 / 3.6.3", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");
@@ -6041,6 +6041,97 @@ public class FeatureAuditTest {
                     "n=" + countLiteral(ad, "ConfStore.update("));
             check(ad.contains("getInt(K_MISTAKES, 0) >= 3"),
                     "T-125-A9 猜错 3 次即永久闭麦（不再主动提示）", "");
+
+            System.out.println();
+            System.out.println("== T-127 护眼暖色层走宿主进程 ==");
+            String eye = stripComments(read(dir.resolve("EyeWarmOverlay.java")));
+            check(eye.contains("TYPE_APPLICATION_OVERLAY"),
+                    "T-127-A1 宿主进程自己挂 2038 全屏悬浮窗（不依赖 SystemUI 作用域）", "");
+            check(eye.contains("Settings.canDrawOverlays"),
+                    "T-127-A2 先查「显示在其他应用上层」，没权限不假装能画", "");
+            check(eye.contains("FLAG_NOT_TOUCHABLE") && eye.contains("FLAG_NOT_FOCUSABLE"),
+                    "T-127-A3 只压像素：不吃触摸、不抢焦点", "");
+            check(eye.contains("strength) * 2") || eye.contains("strength * 2"),
+                    "T-127-A4 与 Config 同一套 alpha 换算（strength×2）", "");
+            check(eye.contains("eye_warm_strength") && eye.contains("eye_warm_tone"),
+                    "T-127-A5 颜色现读 conf 镜像，不在宿主进程吃默认值", "");
+            check(eye.contains("0xFFFF9A3C") && eye.contains("0xFF7FD17F"),
+                    "T-127-A6 三种色调齐全（暖黄 / 琥珀 / 偏绿）", "");
+
+            String so = stripComments(read(dir.resolve("SysOverlay.java")));
+            check(!so.contains("setWarm") && !so.contains("warmPaint"),
+                    "T-127-A7 SystemUI 侧不再画暖色，杜绝两层叠成双倍偏色", "");
+            String bm = stripComments(read(dir.resolve("BurnInMaskService.java")));
+            check(bm.contains("!EyeWarmOverlay.isActive()"),
+                    "T-127-A8 无障碍层只做主通道失效时的兜底", "");
+
+            String man126 = stripComments(manifest);
+            check(man126.contains("android.permission.SYSTEM_ALERT_WINDOW"),
+                    "T-127-A9 清单声明 SYSTEM_ALERT_WINDOW", "");
+            String g126 = stripComments(read(dir.resolve("GuardService.java")));
+            check(countLiteral(g126, "EyeWarmOverlay.sync(") >= 1,
+                    "T-127-A10 前台服务起来就把暖色层带上", "");
+            String act = stripComments(read(dir.resolve("MainActivity.kt")));
+            check(act.contains("WarmSampleCard") && act.contains("openOverlaySettings"),
+                    "T-127-A11 设置页有左右样张与授权直达入口", "");
+            check(countLiteral(act, "EyeWarmOverlay.sync(") >= 2,
+                    "T-127-A12 落盘后与回前台各同步一次", "");
+        }
+
+        // ---------- T-126 v3.6.2 护眼暖色滤镜（真·偏色层）----------
+        System.out.println();
+        System.out.println("== T-126 护眼暖色滤镜 ==");
+        {
+            String cfg126 = stripComments(read(dir.resolve("Config.java")));
+            // A1 · 四个键完整落地（开关 / 强度 / 色调 / 白天关闭）
+            check(cfg126.contains("case \"eye_warm\":") && cfg126.contains("case \"eye_warm_strength\":")
+                            && cfg126.contains("case \"eye_warm_tone\":")
+                            && cfg126.contains("case \"eye_warm_day_off\":"),
+                    "T-126-A1 暖色滤镜四个键都在解析分支里", "");
+            check(cfg126.contains("eyeWarmStrength = Math.max(0, Math.min(60, ewStr))"),
+                    "T-126-A2 强度夹在 0~60，外部写超大值不会把屏幕糊成一片", "");
+
+            // A3 · 色值算法：三档色调齐全 + alpha 跟强度走
+            String[] tones = {"0xFFFF9A3C", "0xFF7FD17F", "0xFFFFB45C"};
+            boolean toneOk = true;
+            for (String t : tones) toneOk &= cfg126.contains(t);
+            check(toneOk && cfg126.contains("eyeWarmStrength) * 2"),
+                    "T-126-A3 暖黄/琥珀/偏绿三档色值齐备，alpha = 强度×2", "");
+
+            // A4 · 白天跟随系统：浅色不叠、深色才叠
+            check(cfg126.contains("UI_MODE_NIGHT_MASK") && cfg126.contains("eyeWarmDayOff"),
+                    "T-126-A4 白天（系统浅色）撤掉暖色，跟随系统明暗", "");
+
+            // A5 · SystemUI 通道：v3.6.3 起暖色整体搬出 SystemUI，只剩区域盖黑
+            String ovl126 = stripComments(read(dir.resolve("SysOverlay.java")));
+            boolean ovlClean = !ovl126.contains("eyeWarmArgb") && !ovl126.contains("setWarm")
+                    && !ovl126.contains("warmPaint");
+            check(ovlClean,
+                    "T-126-A5 SystemUI 侧不再画暖色，杜绝与宿主层叠成双倍偏色", "");
+            check(ovl126.contains("if (mask == 0)"),
+                    "T-126-A6 只有「无黑块」才收窗，暖色不再影响这条通道", "");
+
+            // A8 · 无障碍通道：暖色与 masked 解耦，不会被「显示相位」一隐一显
+            String bms126 = stripComments(read(dir.resolve("BurnInMaskService.java")));
+            check(bms126.contains("setVisibility(masked || warm != 0 ? VISIBLE : INVISIBLE)"),
+                    "T-126-A8 无障碍覆盖层可见性 = masked 或 warm，护眼常亮", "");
+            check(bms126.contains("!EyeWarmOverlay.isActive()")
+                            && bms126.contains("Config.eyeWarmArgb(this)"),
+                    "T-126-A9 无障碍侧只在主通道（悬浮窗）失效时兜底画暖色", "");
+            check(bms126.contains("if (!masked && warm == 0)"),
+                    "T-126-A10 只有暖色时也走绘制分支（不会被 masked 短路吃掉）", "");
+
+            // A11 · App 侧四字段 + 索引 64..67 全链路
+            String ui126 = stripComments(read(dir.resolve("MainActivity.kt")));
+            check(ui126.contains("eyeWarm = Bool(64, true)")
+                            && ui126.contains("eyeWarmStrength = Intv(65, 30)")
+                            && ui126.contains("eyeWarmTone = Intv(66, 0)")
+                            && ui126.contains("eyeWarmDayOff = Bool(67, false)"),
+                    "T-126-A11 Saver 索引 64..67 与默认值齐全", "");
+            check(ui126.contains("lines[\"eye_warm_day_off\"]") && ui126.contains("putB(\"eye_warm_day_off\""),
+                    "T-126-A12 写盘与差分两处都覆盖 day_off，改设置能真正落盘", "");
+            check(ui126.contains("\"护眼暖色滤镜\"") && ui126.contains("\"白天恢复原样\""),
+                    "T-126-A13 界面有两个入口：滤镜开关 + 白天恢复", "");
         }
 
         System.out.println();

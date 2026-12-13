@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -313,6 +314,14 @@ data class AbState(
     val touchGrace: Int = 5,
     /** v3.6.0：自适应调整总开关。关掉后不再按使用习惯提示/套用推荐配置。 */
     val adaptive: Boolean = true,
+    /** v3.6.2：护眼暖色滤镜开关（全屏叠一层暖色，压蓝光）。默认开。 */
+    val eyeWarm: Boolean = true,
+    /** v3.6.2：暖色强度 0~60，0 = 不叠。默认 30（约 23% 不透明）。 */
+    val eyeWarmStrength: Int = 30,
+    /** v3.6.2：色调 0 暖黄 / 1 琥珀 / 2 偏绿。 */
+    val eyeWarmTone: Int = 0,
+    /** v3.6.2：系统浅色（白天）时不叠暖色。默认关 —— 装完立刻能看到偏色。 */
+    val eyeWarmDayOff: Boolean = false,
     val hideSec: Int = 30,
     val showSec: Int = 10,
     val customPoems: String = "",
@@ -395,6 +404,8 @@ private val AbStateSaver = listSaver(
             // v3.6.0：索引 58..63，静音三键 / 呈现方式 / 触摸宽限 / 自适应
             s.enableKsMute, s.enableDramaMute, s.enableBiliMute,
             s.muteMode, s.touchGrace, s.adaptive,
+            // v3.6.2：索引 64..67，护眼暖色滤镜（开关 / 强度 / 色调 / 白天关闭）
+            s.eyeWarm, s.eyeWarmStrength, s.eyeWarmTone, s.eyeWarmDayOff,
         )
     },
     restore = { l: List<Any> ->
@@ -492,6 +503,11 @@ private val AbStateSaver = listSaver(
                 muteMode = Intv(61, 2).coerceIn(0, 2),
                 touchGrace = Intv(62, 5).coerceIn(0, 60),
                 adaptive = Bool(63, true),
+                // v3.6.2：索引 64..67。缺项按默认（开 / 30 / 暖黄 / 白天关）
+                eyeWarm = Bool(64, true),
+                eyeWarmStrength = Intv(65, 30).coerceIn(0, 60),
+                eyeWarmTone = Intv(66, 0).coerceIn(0, 2),
+                eyeWarmDayOff = Bool(67, false),
             )
         }
     },
@@ -611,6 +627,12 @@ object AbConf {
             muteMode = i(map["mute_mode"], 2).coerceIn(0, 2),
             touchGrace = i(map["touch_grace"], 5).coerceIn(0, 60),
             adaptive = b(map["adaptive"], true),
+            // v3.6.2：暖色滤镜。缺键按「开 / 30 / 暖黄 / 白天关」——
+            // 老配置升级后立刻能看到偏色，而不是又一个「开了没反应」。
+            eyeWarm = b(map["eye_warm"], true),
+            eyeWarmStrength = i(map["eye_warm_strength"], 30).coerceIn(0, 60),
+            eyeWarmTone = i(map["eye_warm_tone"], 0).coerceIn(0, 2),
+            eyeWarmDayOff = b(map["eye_warm_day_off"], false),
             hideSec = i(map["hide_duration"], 30),
             showSec = i(map["show_duration"], 10),
             customPoems = "",
@@ -714,6 +736,11 @@ object AbConf {
         lines["mute_mode"] = s.muteMode.coerceIn(0, 2).toString()
         lines["touch_grace"] = s.touchGrace.coerceIn(0, 60).toString()
         lines["adaptive"] = if (s.adaptive) "1" else "0"
+        // v3.6.2：护眼暖色滤镜
+        lines["eye_warm"] = if (s.eyeWarm) "1" else "0"
+        lines["eye_warm_strength"] = s.eyeWarmStrength.coerceIn(0, 60).toString()
+        lines["eye_warm_tone"] = s.eyeWarmTone.coerceIn(0, 2).toString()
+        lines["eye_warm_day_off"] = if (s.eyeWarmDayOff) "1" else "0"
         lines["hide_duration"] = s.hideSec.coerceIn(5, 3600).toString()
         lines["show_duration"] = s.showSec.coerceIn(1, 3600).toString()
         // 多行文本必须编码成单行，否则后面的 key 会被挤成非法行、配置解析错乱
@@ -818,6 +845,15 @@ object AbConf {
         if (old.touchGrace.coerceIn(0, 60) != new.touchGrace.coerceIn(0, 60)) {
             m["touch_grace"] = new.touchGrace.coerceIn(0, 60).toString()
         }
+        // v3.6.2：暖色滤镜四个键，与 save 字面量逐字对齐
+        putB("eye_warm", old.eyeWarm, new.eyeWarm)
+        putB("eye_warm_day_off", old.eyeWarmDayOff, new.eyeWarmDayOff)
+        if (old.eyeWarmStrength.coerceIn(0, 60) != new.eyeWarmStrength.coerceIn(0, 60)) {
+            m["eye_warm_strength"] = new.eyeWarmStrength.coerceIn(0, 60).toString()
+        }
+        if (old.eyeWarmTone.coerceIn(0, 2) != new.eyeWarmTone.coerceIn(0, 2)) {
+            m["eye_warm_tone"] = new.eyeWarmTone.coerceIn(0, 2).toString()
+        }
         if (old.hideSec != new.hideSec) m["hide_duration"] = new.hideSec.coerceIn(5, 3600).toString()
         if (old.showSec != new.showSec) m["show_duration"] = new.showSec.coerceIn(1, 3600).toString()
         if (old.customPoems != new.customPoems) {
@@ -859,6 +895,12 @@ object AbConf {
         // 无障碍服务与界面同进程，静态直达，不走广播。
         if (r != ConfStore.WRITE_FAILED) {
             BurnInMaskService.invalidateConfig()
+            // v3.6.3：暖色窗口与本进程同栈，配置一落盘就同步上色，
+            // 不需要等 Hook 侧下一轮重读（那条链路在没注入时根本不存在）。
+            try {
+                EyeWarmOverlay.sync(AppContextHolder.currentApplication())
+            } catch (ignored: Throwable) {
+            }
         }
         return r
     }
@@ -944,6 +986,12 @@ class MainActivity : ComponentActivity() {
         // v3.0.11 P2：启动/回到前台时读 prefs 真值，对本任务栈幂等生效。
         // 顶层 Composable（AboutPage）也复用同一实现，见文件顶层 applyRecentsVisibility。
         applyRecentsVisibility(this)
+        // v3.6.3：用户可能刚从系统设置里授完「显示在其他应用上层」回来，
+        // 这里立刻补一次窗口同步，回到界面就已经是暖的。
+        try {
+            EyeWarmOverlay.sync(this)
+        } catch (ignored: Throwable) {
+        }
     }
 }
 
@@ -3320,6 +3368,76 @@ private fun GeneralFeaturePage(
                 "没生效说明那个 App 没勾，或它把背景写死了",
         checked = state.eyeDarkFollow, dark = dark,
         onCheckedChange = { on -> onStateChange { s -> s.copy(eyeDarkFollow = on) } })
+    // ===== v3.6.2：护眼暖色滤镜 =====
+    // 这是「偏色」的那一层，和上面「深色跟随」不是一件事：
+    // 深色跟随换的是 App 主题，要求 App 在 LSPosed 作用域内；
+    // 暖色滤镜叠的是屏幕像素，任何 App 都覆盖，包括系统设置和网页文档。
+    OptionRow("护眼暖色滤镜",
+        "全屏叠一层低不透明的暖色，压掉屏幕里的蓝光峰值 —— 你会先看到整屏变暖，" +
+                "白底不那么刺眼，再根据自己的耐受度调强度。覆盖所有 App，" +
+                "不需要把 App 勾进作用域",
+        checked = state.eyeWarm && state.eyeWarmStrength > 0, dark = dark,
+        onCheckedChange = { on ->
+            onStateChange { s ->
+                s.copy(eyeWarm = on, eyeWarmStrength = if (on && s.eyeWarmStrength <= 0) 30 else s.eyeWarmStrength)
+            }
+        })
+    IntChips(
+        listOf(0 to "关闭", 10 to "最轻", 20 to "轻", 30 to "中", 45 to "强", 60 to "最强"),
+        if (state.eyeWarm) state.eyeWarmStrength else 0,
+    ) { v ->
+        onStateChange { s -> s.copy(eyeWarmStrength = v, eyeWarm = v > 0) }
+    }
+    Text("色调",
+        style = MaterialTheme.typography.titleSmall,
+        color = UiPalette.ink(dark), fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 12.dp))
+    IntChips(
+        listOf(0 to "暖黄", 1 to "琥珀", 2 to "偏绿"),
+        state.eyeWarmTone,
+    ) { v -> onStateChange { s -> s.copy(eyeWarmTone = v) } }
+    OptionRow("白天恢复原样",
+        "打开后，系统是浅色（白天）时自动撤掉暖色，保持原本色准；切到深色（夜间）再叠回来。" +
+                "默认关：一天到晚都偏色，想按昼夜走就打开它",
+        checked = state.eyeWarmDayOff, dark = dark,
+        enabled = state.eyeWarm,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(eyeWarmDayOff = on) } })
+    // v3.6.3：这一层由本应用自己挂的全屏悬浮窗来画，不看引擎、不看作用域，
+    // 所以必须先给「显示在其他应用上层」，否则只在设置页样张里能预览。
+    val warmGranted = EyeWarmOverlay.canDraw(context)
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (warmGranted) UiPalette.accent(dark) else UiPalette.warn(dark))
+        )
+        Text(
+            if (warmGranted) "暖色层已生效：所有界面（含系统设置、网页电子书）都在同一层暖色下"
+            else "暖色层未生效：缺「显示在其他应用上层」权限，目前只在下面样张里预览",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (warmGranted) MaterialTheme.colorScheme.onSurfaceVariant else UiPalette.warn(dark),
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+    if (!warmGranted) {
+        FilledTonalButton(
+            onClick = { openOverlaySettings(context) },
+            modifier = Modifier.padding(top = 8.dp),
+        ) { Text("去授权「显示在其他应用上层」") }
+    }
+    // 左右样张：左边原始、右边当前色调。调强度/色调时四只眼睛都能看出来，
+    // 不用切到别的 App 反复猜「到底变了没有」。
+    val warmArgb = EyeWarmOverlay.color(context)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        WarmSampleCard("原始", 0, dark, Modifier.weight(1f))
+        WarmSampleCard("护眼", warmArgb, dark, Modifier.weight(1f))
+    }
+    HintText("样张只是让你先看清色调；真正的暖色层是本应用的全屏悬浮窗，铺在所有 App 之上，" +
+            "截图同样会带上这层偏色。强度 30 ≈ 23% 不透明，觉得不够就往上调。")
     // ===== v3.6.0：护眼与操作节奏 =====
     // 这一组解决的是「周期跟用户搭不上边」：藏的时间点不能由定时器决定，得由用户的手决定。
     GroupTitle("护眼与操作节奏")
@@ -3368,6 +3486,8 @@ private fun GeneralFeaturePage(
                         enableKsMute = true,
                         muteMode = 2,
                         touchGrace = 5,
+                        eyeWarm = true,
+                        eyeWarmStrength = 30,
                     )
                 }
             },
@@ -5010,3 +5130,78 @@ private fun navIcon(name: String, pathData: String): ImageVector =
 private const val PATH_HOME = "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z"
 private const val PATH_FEATURES = "M3,13h8L11,3 3,3v10zM3,21h8v-6L3,15v6zM13,21h8L21,11h-8v10zM13,3v6h8L21,3h-8z"
 private const val PATH_ABOUT = "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM13,17h-2v-6h2v6zM13,9h-2L11,7h2v2z"
+
+// ---- v3.6.3：护眼暖色层的授权入口与样张 ----
+
+/**
+ * 跳到「显示在其他应用上层」。各家 ROM 的入口不同，先按 Android 标准
+ * ACTION_MANAGE_OVERLAY_PERMISSION + 包名 uri 直达本应用那一页；
+ * 少数 HyperOS 版本会把它落到列表页，再退到本应用详情页也算可用。
+ */
+private fun openOverlaySettings(context: Context) {
+    try {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + context.packageName),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        return
+    } catch (ignored: Throwable) {
+    }
+    try {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + context.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (t: Throwable) {
+        Hints.show(context, "系统没有可用的权限页，请到设置里手动找「显示在其他应用上层」")
+    }
+}
+
+/**
+ * 一页白色文档的缩略样张：右侧按 [argb] 叠一层暖色。
+ *
+ * <p>用文字块而不是纯色块，是因为「白底变暖」这件事只有压在真实内容上
+ * 才看得出来；纯色块调色用户感受不到「看文档时刺不刺眼」。</p>
+ */
+@Composable
+private fun WarmSampleCard(
+    label: String,
+    argb: Int,
+    dark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val line = if (dark) Color(0xFF4A4A4A) else Color(0xFFB9B9B9)
+    Card(
+        modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+    ) {
+        Box(Modifier.fillMaxWidth().height(104.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                Box(Modifier.fillMaxWidth(0.72f).height(9.dp).background(Color(0xFF2B2B2B)))
+                Spacer(Modifier.height(8.dp))
+                repeat(4) {
+                    Box(Modifier.fillMaxWidth(if (it == 3) 0.55f else 0.92f)
+                        .padding(top = 5.dp).height(5.dp).background(line))
+                }
+            }
+            if (argb != 0) {
+                Box(Modifier.fillMaxSize().background(Color(argb)))
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF1A1A1A),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0x22000000))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+    }
+}

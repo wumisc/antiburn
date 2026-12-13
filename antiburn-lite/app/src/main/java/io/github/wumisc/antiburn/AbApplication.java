@@ -18,6 +18,9 @@ public final class AbApplication extends Application {
 
     @Override
     public void onCreate() {
+        // v3.6.3：把本进程的 Application 交给 AppContextHolder。
+        // 宿主侧只有它一条可靠来源，护眼暖色窗口同步要用。
+        AppContextHolder.capture(this);
         installCrashHandler();
         replayPendingCrash();
         super.onCreate();

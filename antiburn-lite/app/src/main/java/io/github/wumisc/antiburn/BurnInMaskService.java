@@ -1282,6 +1282,10 @@ public class BurnInMaskService extends AccessibilityService {
             masking = false;
             return;
         }
+        // v3.6.3：暖色的主通道搬到了宿主进程的全屏悬浮窗（EyeWarmOverlay），
+        // 这里只在「用户没给悬浮窗权限、主通道挂不上」时兜底画一层，避免两层叠成双倍偏色。
+        int warm = !EyeWarmOverlay.isActive() ? Config.eyeWarmArgb(this) : 0;
+        maskView.setWarm(warm);
         if (!masked) {
             maskView.setRects(null, null, java.util.Collections.emptyList());
             maskView.setMasked(false);
@@ -1329,7 +1333,7 @@ public class BurnInMaskService extends AccessibilityService {
             bottom = OverlayGeometry.navigationBar(screenW, screenH, navBarSize, navSide);
         }
         java.util.List<OverlayGeometry.Rect> areas = appRects(c, mask);
-        if (top == null && bottom == null && areas.isEmpty()) {
+        if (top == null && bottom == null && areas.isEmpty() && warm == 0) {
             // 一个区域都没算出来（尺寸异常 / 全都判为不可见）：不画，并记下原因
             // v2.8.6：连旧矩形一起清掉。只 setMasked(false) 时 appRects 字段还留着
             // 上一帧的五个黑块，下一次 setMasked(true) 会把它们原样复活。
@@ -1514,11 +1518,15 @@ public class BurnInMaskService extends AccessibilityService {
     /** 遮盖层本体：一个全屏透明 View，只在需要时画两块黑矩形。 */
     private static final class MaskView extends View {
         private final Paint paint = new Paint();
+        /** v3.6.2：暖色层画笔（颜色自带 alpha）。 */
+        private final Paint warmPaint = new Paint();
         private OverlayGeometry.Rect top;
         private OverlayGeometry.Rect bottom;
         /** v2.8.2：应用内固定 UI 区域（右侧列 / 顶部 / 底部 / 角落），与系统栏两块一起画。 */
         private java.util.List<OverlayGeometry.Rect> appRects = java.util.Collections.emptyList();
         private boolean masked;
+        /** 0 = 不画暖色。与 masked 解耦：护眼要常亮，不能跟着隐藏相位一隐一显。 */
+        private int warm;
 
         MaskView(Context context) {
             super(context);
@@ -1526,6 +1534,8 @@ public class BurnInMaskService extends AccessibilityService {
             paint.setStyle(Paint.Style.FILL);
             // 关闭抗锯齿：边缘要落在整像素上，否则会有一条半透明灰边（那圈灰边照样烧屏）
             paint.setAntiAlias(false);
+            warmPaint.setStyle(Paint.Style.FILL);
+            warmPaint.setAntiAlias(false);
             setWillNotDraw(false);
             setVisibility(INVISIBLE);
             // v3.4.7：遮罩是纯装饰窗口，不该出现在读屏里。
@@ -1565,18 +1575,40 @@ public class BurnInMaskService extends AccessibilityService {
                     && a.right == b.right && a.bottom == b.bottom;
         }
 
+        void setWarm(int argb) {
+            if (warm == argb) {
+                return;
+            }
+            warm = argb;
+            invalidate();
+            applyVisibility();
+        }
+
         void setMasked(boolean on) {
             if (masked != on) {
                 masked = on;
                 invalidate();
             }
+            applyVisibility();
+        }
+
+        /** 只要还有一件事要画（黑块或暖色）就可见。 */
+        private void applyVisibility() {
             // INVISIBLE 而不是 setAlpha(0)：不可见时 View 完全不参与绘制，
             // 合成器直接跳过这一层，比透明层省一次全屏合成。
-            setVisibility(on ? VISIBLE : INVISIBLE);
+            setVisibility(masked || warm != 0 ? VISIBLE : INVISIBLE);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (!masked && warm == 0) {
+                return;
+            }
+            // 暖色垫底、黑块压上：反过来的话黑块会被暖色提亮成「棕块」。
+            if (warm != 0) {
+                warmPaint.setColor(warm);
+                canvas.drawRect(0, 0, getWidth(), getHeight(), warmPaint);
+            }
             if (!masked) {
                 return;
             }
