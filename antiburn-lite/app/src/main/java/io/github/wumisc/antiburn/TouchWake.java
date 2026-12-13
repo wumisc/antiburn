@@ -104,6 +104,11 @@ final class TouchWake {
         if (e == null) {
             return;
         }
+        // touch_grace=0 是「关闭交互感知」的显式意图：连全量还原也不能做，
+        // 否则关掉开关后仍然一碰屏就闪一下，等于开关没关。
+        if (Config.touchGrace <= 0) {
+            return;
+        }
         int a = e.getActionMasked();
         if (a != MotionEvent.ACTION_DOWN && a != MotionEvent.ACTION_MOVE
                 && a != MotionEvent.ACTION_UP) {

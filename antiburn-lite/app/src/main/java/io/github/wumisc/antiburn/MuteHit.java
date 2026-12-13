@@ -43,8 +43,8 @@ final class MuteHit {
         AUTO
     }
 
-    /** 遍历深度上限：与 DouyinHook 同口径，防 Compose 深层嵌套 */
-    private static final int MAX_DEPTH = 24;
+    /** 遍历深度上限：与 DouyinHook.MAX_DEPTH 保持同一口径，防 Compose 深层嵌套 */
+    private static final int MAX_DEPTH = 32;
     /** 单个页面最多收几枚静音键：竖屏 1 枚，横屏左右各 1 枚 */
     private static final int MAX_HITS = 2;
 
@@ -119,16 +119,24 @@ final class MuteHit {
         return !isMuted(ctx);
     }
 
-    /** 音乐流是否已静音。读不到一律按「没静音」，于是 AUTO 下退化为藏，与 GHOST 同效。 */
+    /**
+     * 音乐流是否已静音。
+     *
+     * <p>读不到（无 AudioManager / ROM 屏蔽 / 抛异常）时返回 true，即 {@link Mode#AUTO} 下
+     * 退化为「显」——宁可多一个亮点，也不能让用户找不到「取消静音」。</p>
+     */
     static boolean isMuted(Context ctx) {
         try {
             if (ctx == null) {
-                return false;
+                return true;
             }
             AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-            return am != null && am.isStreamMute(AudioManager.STREAM_MUSIC);
+            if (am == null) {
+                return true;
+            }
+            return am.isStreamMute(AudioManager.STREAM_MUSIC);
         } catch (Throwable t) {
-            return false;
+            return true;
         }
     }
 
@@ -180,11 +188,12 @@ final class MuteHit {
     }
 
     private static boolean hit(View v, VideoApps.Kind kind, Host host, int w, int h) {
-        // 1) id 白名单
+        // 1) id 白名单。加了尺寸门槛，与 v3.4.19 的原实现一致：
+        // 同名 id 在别的页面可能是整条容器，收进来会一次藏掉半屏。
         String id = idOf(v);
         if (id != null) {
             for (String want : idsFor(kind)) {
-                if (want.equals(id)) {
+                if (want.equals(id) && smallEnough(v, w, h)) {
                     return true;
                 }
             }
@@ -195,6 +204,13 @@ final class MuteHit {
         }
         // 3) 几何兜底
         return geometry(v, host, w, h);
+    }
+
+    /** id 命中的节点也必须是「小控件」：宽 &lt; 30% 屏宽、高 &lt; 12% 屏高，且真的布局过。 */
+    private static boolean smallEnough(View v, int w, int h) {
+        int vw = v.getWidth();
+        int vh = v.getHeight();
+        return vw > 0 && vh > 0 && vw < w * 0.30f && vh < h * 0.12f;
     }
 
     /**
@@ -248,9 +264,13 @@ final class MuteHit {
         }
     }
 
-    /** 只认叶子视图：父容器的宽高是整块布局，按几何判会一次收掉半屏。 */
+    /**
+     * 只认纯图形叶子：父容器的宽高是整块布局，按几何判会一次收掉半屏；
+     * TextView 也要排除 —— 右下角那些「关注 / 展开」文字本身就近正方，收进来会误藏。
+     * v3.4.24 的原实现就是 {@code !(ViewGroup) && !(TextView)}，这里原样保留。
+     */
     private static boolean geometry(View v, Host host, int w, int h) {
-        if (v instanceof ViewGroup) {
+        if (v instanceof ViewGroup || v instanceof TextView) {
             return false;
         }
         int vw = v.getWidth();

@@ -4024,15 +4024,16 @@ public final class DouyinHook {
         if (v == null) {
             return;
         }
+        if ("right".equals(what)) {
+            ksRightAllow = "-";
+        }
         // v3.6.0：手指还在屏幕上、或刚松手（宽限期内）一律显形。
         // 周期藏「刚要评论就没了」的根源是藏的时间点跟用户动作无关；触摸是唯一可靠的
-        // 「我正在用」信号，比任何定时器都准。
+        // 「我正在用」信号，比任何定时器都准。放在 ksRightAllow 之后，
+        // 否则宽限期里诊断位会一直停在上一次的值，看不出真实判定。
         if (TouchWake.holding()) {
             showDeep(v);
             return;
-        }
-        if ("right".equals(what)) {
-            ksRightAllow = "-";
         }
         // v3.0.19：悬浮球「显」模式是用户明确要求「全部正常显示」的开关。
         // 旧版只在 hideEnabled 入口挡了一次，布局监听/rescan 仍会从这里把右侧按钮
@@ -4643,7 +4644,12 @@ public final class DouyinHook {
         for (View v : hits) {
             if (hide) {
                 hideGhost(v);
-            } else {
+                continue;
+            }
+            // v3.6.0 修正：SHOW / AUTO-未静音 时只能「撤销我们自己写过的值」。
+            // 无条件 showDeep 会把宿主自己的半透明样式（alpha=0.6 的喇叭底）硬拉成 1f，
+            // 等于改了人家的视觉 —— 只认台账里有快照的才恢复。
+            if (hidSnap.containsKey(v)) {
                 showDeep(v);
             }
         }
@@ -4682,6 +4688,8 @@ public final class DouyinHook {
     /** 一个 App 一个开关；红果没有总开关，只看它自己那一项。 */
     private static boolean muteEnabled(VideoApps.Kind kind) {
         switch (kind) {
+            case DOUYIN:
+                return Config.enableDyMute;
             case KUAISHOU:
                 return Config.enableKuaishou && Config.enableKsMute;
             case DRAMA:
@@ -4689,7 +4697,8 @@ public final class DouyinHook {
             case BILIBILI:
                 return Config.enableBilibili && Config.enableBiliMute;
             default:
-                return Config.enableDyMute;
+                // 认不出来就一律不动 —— default 落到抖音会让「未知包名」也去扫一遍静音键
+                return false;
         }
     }
 

@@ -3257,10 +3257,12 @@ private fun GeneralFeaturePage(
     var scopeText by remember { mutableStateOf<String?>(null) }
     // v3.2.38：上传日志同意状态，供「通用」页撤回 / 重新授权。
     var uploadConsent by remember { mutableStateOf(LogUploader.hasConsent(context)) }
+    // v3.6.0：建议条点过就本地收起。只写 prefs 不会触发重组，用户会看到「点了还在」。
+    var sugGone by remember { mutableStateOf(false) }
     // v3.6.0：自适应建议条。只露一行「现在夜里 / 系统是深色，要不要开深色跟随」，
     // 不点就 24 小时不再出现；点「以后再说」等同一次明确的负反馈。
     val suggestion = Adaptive.suggestion(context, state.eyeDarkFollow, state.adaptive)
-    if (suggestion != null && !Adaptive.muted(context)) {
+    if (suggestion != null && !sugGone && !Adaptive.muted(context)) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -3276,16 +3278,20 @@ private fun GeneralFeaturePage(
                 modifier = Modifier.padding(top = 4.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
-                    selected = true,
+                    selected = false,
                     onClick = {
                         Adaptive.accept(context)
+                        sugGone = true
                         onStateChange { s -> s.copy(eyeDarkFollow = true) }
                     },
                     label = { Text(suggestion.accept, style = MaterialTheme.typography.bodySmall) },
                 )
                 FilterChip(
                     selected = false,
-                    onClick = { Adaptive.dismiss(context) },
+                    onClick = {
+                        Adaptive.dismiss(context)
+                        sugGone = true
+                    },
                     label = { Text("以后再说", style = MaterialTheme.typography.bodySmall) },
                 )
             }
@@ -3327,7 +3333,8 @@ private fun GeneralFeaturePage(
         listOf(0 to "关闭", 3 to "3 秒", 5 to "5 秒", 8 to "8 秒", 15 to "15 秒"),
         state.touchGrace,
     ) { v -> onStateChange { s -> s.copy(touchGrace = v) } }
-    HintText("宽限期从手指离开屏幕那一刻开始算。滑动、点赞、开评论都算操作，期间一律显形。")
+    HintText("宽限期从最后一次触摸算起。滑动、点赞、开评论都算操作，期间一律显形。" +
+            "只对 LSPosed 引擎生效：无障碍（免 root）引擎是盖黑，触摸感知另做一套才算数。")
     Text("静音键怎么处理",
         style = MaterialTheme.typography.titleSmall,
         color = UiPalette.ink(dark), fontWeight = FontWeight.Bold,

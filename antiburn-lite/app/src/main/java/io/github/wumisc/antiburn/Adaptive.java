@@ -28,6 +28,7 @@ public final class Adaptive {
     private static final String K_MISTAKES = "mistakes";
     private static final String K_SNOOZE = "snooze_until";
     private static final String K_LAST_SUG = "last_sug";
+    private static final String K_LAST_SESSION = "last_session_at";
 
     /** 建议：夜间开深色跟随。 */
     public static final String SUG_DARK = "dark_follow";
@@ -55,7 +56,12 @@ public final class Adaptive {
         return ctx.getApplicationContext().getSharedPreferences(P, Context.MODE_PRIVATE);
     }
 
-    /** 每次 App 进前台调一次：记首次使用与累计会话数。 */
+    /**
+     * 每次 App 进前台调一次：记首次使用与累计会话数。
+     *
+     * <p>60 秒去抖：onCreate 在旋转屏幕、分屏切换、深色切换时都会被重建，
+     * 不节流的话「用了 30 次」可能只是把手机转了 30 次，阶段判定会提前跳到「稳定期」。</p>
+     */
     public static void session(Context ctx) {
         try {
             SharedPreferences p = sp(ctx);
@@ -65,7 +71,10 @@ public final class Adaptive {
                 e.putLong(K_FIRST, now);
                 Diag.force("ADAPT first");
             }
-            e.putInt(K_SESSIONS, p.getInt(K_SESSIONS, 0) + 1);
+            if (now - p.getLong(K_LAST_SESSION, 0L) >= 60_000L) {
+                e.putLong(K_LAST_SESSION, now);
+                e.putInt(K_SESSIONS, p.getInt(K_SESSIONS, 0) + 1);
+            }
             e.apply();
         } catch (Throwable ignored) {
         }
