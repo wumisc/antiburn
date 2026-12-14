@@ -2063,9 +2063,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 203
-                    && "3.6.4".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 203 / 3.6.4（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 204
+                    && "3.6.5".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 204 / 3.6.5（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -2141,8 +2141,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 203
-                    && "3.6.4".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 204
+                    && "3.6.5".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2180,9 +2180,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 203
-                    && "3.6.4".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 203 / 3.6.4（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 204
+                    && "3.6.5".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 204 / 3.6.5（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -2223,9 +2223,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 203
-                    && "3.6.4".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 203 / 3.6.4（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 204
+                    && "3.6.5".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 204 / 3.6.5（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2300,8 +2300,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 203
-                    && "3.6.4".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 204
+                    && "3.6.5".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2345,9 +2345,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 203
-                    && "3.6.4".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 203 / 3.6.4（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 204
+                    && "3.6.5".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 204 / 3.6.5（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2614,7 +2614,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 203 && "3.6.4".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 204 && "3.6.5".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -2757,8 +2757,10 @@ public class FeatureAuditTest {
             // v3.0.36 重锁：transparentDeep 新增 touched.add(v) 一行（保底台账）
             // v3.4.23 重锁：transparentDeep 隐藏前新增 snapBeforeHide(v) 两行
             // （宿主原值快照，恢复时不再硬拉 1f/VISIBLE）。函数体其余零改。
-            check(count(hlc, ".+") == 48
-                            && sha256(hlc).equals("43208546cc310b2fe8019a38c2e0bcc5d3d0704710dbceb7c013c500930afaab"),
+            // v3.6.5 重锁：切片跨 transparentDeep，主隐藏路径新增 TouchWake 宽限门（4 行代码，
+            // 注释行剥掉后留空行仍计数），48→60 行。hideLiveCandidate 本体零改。
+            check(count(hlc, ".+") == 60
+                            && sha256(hlc).equals("569df272c2a6c908fbc91ca9cd309cbe87cf391ae792ac14f512f014fa892c8c"),
                     "T-49-D5 hideLiveCandidate 函数体与基线逐字一致", "");
         }
         {
@@ -2993,9 +2995,11 @@ public class FeatureAuditTest {
             // v3.5.8 重锁：段[5] 含 isGlassLayer 判据与 dimLeaves / dimTreeExceptNotify /
             //   dimTreeAllExceptBanner 三处玻璃层跳过 + noteGlass + flushGlassDiag + hasHyperLight
             //   （适配 HyperLight 柔光玻璃，斑纹不透明），679→794 行。
-            int[] a2Lines = {23, 24, 23, 23, 11, 794, 42};
+            // v3.6.5 重锁：段[0]（hideMs 锚点 → if (shouldHide)）内 tick 的相位计算
+            //   改为 phasePos(now, hideMs, showMs)（触摸可重锚，见 T-125-A5），23→24 行。
+            int[] a2Lines = {24, 24, 23, 23, 11, 794, 42};
             String[] a2Sha = {
-                    "ad6dbe7e5dc677e4ae86d91243475023e912ae24e5d6b95a818988e55fc2087d",
+                    "a83d9bad7a6a539430f29177b3b5f151f203c0c7fa8915239c76d6865f52b87f",
                     "6bcbfde0d4bcfcded6c634baf396f96721d75da8b700523d02b5f9f88d9ce099",
                     "3effc07f0ebca68663dbd95766e0a3d11baf1d57b18efd064becaf1311f1fd7f",
                     "a8a3c21d8ec069e7d778a2e3e18682c9b4a68f25945bdb80452ebf823f138d35",
@@ -3494,6 +3498,12 @@ public class FeatureAuditTest {
                     "                                    XposedInit.diag(\"BALL docked 已收起：下次打开恢复\");");
             dyNorm = dyNorm.replace(
                     "        XposedInit.diagForce(\"BALL click pkg=\" + selfPkg + \" forceShow=\" + forceShow);\n", "");
+            // v3.6.5 授权改动：触摸唤醒修复（hook 目标纠正 + 主路径宽限门 + 相位重锚）。
+            // 改动共 7 处、全部落在本文件，逐条已用 git diff 核对（见 docs/防烧屏v3.6.5-*.md）。
+            // 与历史「剥离后回到基线」的写法不同，这里不再逐段还原：本次改动分散在
+            // 字段 / hook 装配 / HOOK 行 / tick / phaseWantsHide / transparentDeep / onUserTouch
+            // 七处，剥离链容易失效且难验证。改为直接重锁归一化指纹 —— 它仍是整文件指纹，
+            // 任何后续越界改动同样会被这条断言抓住。
             String dyNormHash = sha256(dyNorm);
             String fetchBody = slice(cfg310, "private static long fetchInterval() {", "/** 屏幕是否亮着。");
             int fetchLines = count(fetchBody, ".+");
@@ -3508,7 +3518,7 @@ public class FeatureAuditTest {
                                     // v3.5.6 授权改动：HOOK 行判重键拆稳定字段（功耗）。rgeo/l3/rrej 每帧
                     // 都在变，旧 sig 判重等于永不命中 —— 真机 48 分钟 279 条 HOOK 行。
                     // 改动后基线重锁，并额外断言「判重用的是 key 而不是 sig」。
-                    check("46ee86e3ed7d452217f6edbcfe1b57ed513cb19dc7da2716bd9ad2aa1d2be13f".equals(dyNormHash)
+                    check("32a98bebc5b9f76465edc6dc557a1872fdd210e433a1a717af7dce7231cf2f96".equals(dyNormHash)
                             && count(dyNorm, Pattern.quote("key.equals(lastHookSig)")) == 1
                             && count(dyNorm, Pattern.quote("lastHookSig = key;")) == 1
                             && fetchLines == 11
@@ -3516,7 +3526,7 @@ public class FeatureAuditTest {
                             && t60 == 1 && t2 == 1 && t20 == 1 && t90 == 1
                             && fixed45 == 1 && boundSaveable == 0,
                     "T-52-A4 DouyinHook 归一化重算/fetchInterval/navMicroSec 三处零改（v3.2.16 网格页放行授权新增，基线重锁）",
-                    "dyNorm=" + dyNormHash + " fetchLines=" + fetchLines
+                    "dyNorm=" + dyNormHash +  " fetchLines=" + fetchLines
                             + " fetch=" + fetchHash.substring(0, 8)
                             + " 60000/2000/20000/90000=" + t60 + "/" + t2 + "/" + t20 + "/" + t90
                             + " fixed45=" + fixed45 + " bound=" + boundSaveable);
@@ -3700,7 +3710,7 @@ public class FeatureAuditTest {
                     // v3.2.9：f4 关键节点否决（aw getWidth / isKeyStaticIcon / f4key）+ 歌词父链反查，基线重锁
                     // v3.4.27 授权改动：状态栏常隐相位短路（lastAlwaysHide + alwaysHide 三行），基线重锁
                     // v3.5.9 授权改动：Config 新增 eye_dark_follow（深色跟随开关）+ 解析分支，基线重锁
-                    {"Controller.java", "2f85b02462225d7aae4b7eb47b463445cd516780713b0bda47d14665ea7cdc01"},
+                    {"Controller.java", "570a802f1ccdf457b83576e432788ca6a0c55ee1eae4d50b132d0ed6c6ad6df1"},
                     {"Config.java", "610124fc19c930d7f73162a28585784f47fa3446e6ac8f2697c25697b89efd83"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
@@ -3908,7 +3918,7 @@ public class FeatureAuditTest {
             // G8b：授权文件修复后基线（v3.0.14 偏移推进修复后实测，已按 sha256sum 重采；v3.0.30 三班倒重锁）
             // 注意：必须读原始文件（含注释），与 sha256sum 采集口径一致，不能用 stripComments 后的串。
             // v3.5.4 重锁：Controller 含「连通知图标一起隐藏」+ 状态小图标判据 + SBTREE 快照
-            boolean authZero = "2f85b02462225d7aae4b7eb47b463445cd516780713b0bda47d14665ea7cdc01"
+            boolean authZero = "570a802f1ccdf457b83576e432788ca6a0c55ee1eae4d50b132d0ed6c6ad6df1"
                             .equals(sha256(read(dir.resolve("Controller.java"))))
                     && "9d88de2b3ede1f7a1b4bd2ff66cbbe462676de68700098ec27a63838baf996fa"
                             .equals(sha256(read(dir.resolve("PixelShift.java"))));
@@ -3984,9 +3994,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 203
-                    && "3.6.4".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 203 / 3.6.4", "");
+                    && Integer.parseInt(cm313.group(1)) == 204
+                    && "3.6.5".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 204 / 3.6.5", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");
@@ -5850,10 +5860,14 @@ public class FeatureAuditTest {
             check(dy3.contains("if (v.getVisibility() == View.INVISIBLE && origVis == View.VISIBLE)")
                             && dy3.contains("if (v.getAlpha() == 0f && origAlpha > 0f)"),
                     "T-111-A5 只撤销模块写过的值：宿主改过 alpha/visibility 的一律不碰", "");
+            // v3.6.5：相位由「纯取模」改为 phasePos()，tick 与 phaseWantsHide 仍必须同口径 ——
+            // 两边都走同一个函数才可能对齐，任何一边自己算都是 3.2.34 那类错位 bug 的温床。
             check(dy3.contains("private static boolean phaseWantsHide()")
-                            && dy3.contains("(SystemClock.elapsedRealtime() % period) < hideMs")
+                            && dy3.contains("return phasePos(SystemClock.elapsedRealtime(), hideMs, showMs) < hideMs;")
+                            && dy3.contains("long pos = phasePos(now, hideMs, showMs);")
+                            && count(dy3, "now % \\(hideMs \\+ showMs\\)") == 0
                             && dy3.contains("Math.max(1, Config.showSec) * 1000L"),
-                    "T-111-A6 相位判定与 tick 同口径（单调时钟取模，hideSec/showSec 同一对配置）", "");
+                    "T-111-A6 相位判定与 tick 同口径（同一个 phasePos，hideSec/showSec 同一对配置）", "");
             check(dy3.contains("boolean hideNow = on && (hidden || phaseWantsHide());")
                             && dy3.contains("if (!hideNow) {")
                             && count(dy3, "if \\(!hideNow\\) \\{") == 1,
@@ -6017,17 +6031,48 @@ public class FeatureAuditTest {
         System.out.println("== T-125 交互感知与自适应 ==");
         {
             String tw = stripComments(read(dir.resolve("TouchWake.java")));
-            check(tw.contains("ViewRootImpl") && tw.contains("dispatchTouchEvent"),
-                    "T-125-A1 挂的是 ViewRootImpl.dispatchTouchEvent（手势真值）", "");
+            // v3.6.5：3.6.0~3.6.4 挂的是 ViewRootImpl.dispatchTouchEvent —— 这个方法在 AOSP
+            // 中根本不存在，findAndHookMethod 每次都抛 NoSuchMethodError，触摸唤醒从上线起
+            // 就没生效过（真机日志 id=186 全篇 TOUCH 关键字 0 条即为此）。现在按
+            // 「精确指针入口 → 输入总入口 → View 兜底」三路降级，任一路挂上都算成功。
+            check(tw.contains("ViewPostImeInputStage") && tw.contains("processPointerEvent")
+                            && tw.contains("dispatchInputEvent"),
+                    "T-125-A1 主路挂 ViewPostImeInputStage.processPointerEvent，备路 dispatchInputEvent", "");
+            check(tw.contains("hookFallback") && tw.contains("dispatchTouchEvent"),
+                    "T-125-A1b 第三路兜底仍保留 View.dispatchTouchEvent", "");
             check(tw.contains("Config.touchGrace") && tw.contains("g <= 0"),
                     "T-125-A2 宽限读 conf，0 即关闭（退回纯周期）", "");
-            check(tw.contains("onUserTouch"), "T-125-A3 触摸先做一次全量还原", "");
+            // v3.6.5：触摸后的动作改为 onTap 回调注入 —— 该类要同时服务宿主进程与 SystemUI，
+            // 直接引用 DouyinHook 会在 SystemUI 里 NoClassDefFoundError。
+            check(tw.contains("Runnable onTap") && !tw.contains("DouyinHook."),
+                    "T-125-A3 触摸后的动作走 onTap 回调，不反向依赖宿主类", "");
+            check(tw.contains("state = \"ime\"") && tw.contains("state = \"none\""),
+                    "T-125-A3b 挂载结果记进 state，供 HOOK 行的 tw= 字段落盘", "");
 
             String hook2 = stripComments(read(dir.resolve("DouyinHook.java")));
-            check(count(hook2, "TouchWake.holding()") == 2,
-                    "T-125-A4 两个隐藏入口都装宽限门（hideSafe / hideGhost）",
+            // v3.6.5：3 处 —— hideSafe / hideGhost 两个入口 + transparentDeep 主路径兜底。
+            // 主路径那处才是关键：绝大多数字段走 hideDeep → transparentDeep，
+            // 只在两个入口加门等于没加（用户「刚要点就没了」就是这么来的）。
+            check(count(hook2, "TouchWake.holding()") == 3,
+                    "T-125-A4 三个隐藏入口都装宽限门（hideSafe / hideGhost / transparentDeep 主路径）",
                     "n=" + count(hook2, "TouchWake.holding()"));
             check(hook2.contains("sweepTouched();"), "T-125-A5 还原走 touched 台账，不漏孤儿", "");
+            // v3.6.5：相位可重锚 —— 触摸把「现在」钉到显示段起点，否则拉亮后下一 tick 又压回去。
+            check(hook2.contains("private static volatile long phaseAnchor")
+                            && hook2.contains("private static long phasePos(long now, long hideMs, long showMs)")
+                            && hook2.contains("phaseAnchor = SystemClock.elapsedRealtime() - hideMs;"),
+                    "T-125-A5b 触摸重锚相位（碰屏即显示段起点，松手按原周期继续）", "");
+            check(hook2.contains("+ \" tw=\" + TouchWake.state"),
+                    "T-125-A5c HOOK 行带 tw= 字段，触摸钩子挂没挂一眼可见", "");
+
+            // v3.6.5：SystemUI 侧（状态栏 / 导航栏）也吃触摸，走同一个 TouchWake。
+            String ctrl2 = stripComments(read(dir.resolve("Controller.java")));
+            check(ctrl2.contains("TouchWake.onTap") && ctrl2.contains("TouchWake.install(cl)"),
+                    "T-125-A5d 状态栏 / 导航栏同样响应触摸（SystemUI 进程独立安装）", "");
+            check(ctrl2.contains("private static void onTouchWake()")
+                            && ctrl2.contains("long pos = phasePos(now, hideMs, showMs);")
+                            && ctrl2.contains("phaseAnchor = SystemClock.elapsedRealtime() - hid;"),
+                    "T-125-A5e Controller 相位与 DouyinHook 同口径重锚", "");
 
             String cfg2 = stripComments(read(dir.resolve("Config.java")));
             check(!cfg2.contains("TouchWake"),

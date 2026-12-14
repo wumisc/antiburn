@@ -280,6 +280,12 @@ public final class DouyinHook {
     /** 热重载退役标记：置位后本代循环、悬浮球、全局布局监听全部退出。 */
     private static volatile boolean retired = false;
     private static boolean hidden = false;
+
+    /**
+     * v3.6.5：相位原点偏移（elapsedRealtime 基准）。0 表示未重锚，退回纯取模。
+     * 只有用户触摸才写它，见 {@link #onUserTouch()}。
+     */
+    private static volatile long phaseAnchor = 0L;
     /** 当前相位（隐藏 / 显示）的起始时刻，用于 v2.9.0 恢复的周期真隐藏。 */
     private static long phaseAt = 0L;
 
@@ -470,6 +476,13 @@ public final class DouyinHook {
             // v3.6.0：交互感知。Config 已在本进程加载过一次，先按它的 touch_grace 设宽限，
             // 再挂 ViewRootImpl 的触摸回调（挂不上就只丢唤醒，周期隐藏照旧）。
             Config.reload();
+            // v3.6.5：触摸后的动作在宿主进程里是「重锚相位 + 全量还原」。
+            TouchWake.onTap = new Runnable() {
+                @Override
+                public void run() {
+                    onUserTouch();
+                }
+            };
             TouchWake.install(lpparam.classLoader);
             // 用 onResume（而非 onCreate）绑定当前页：新建/返回切换都能把布局监听迁移到当前前台页，
             // 单例监听 + 主动移除旧监听，避免每个 Activity 累积 addOnGlobalLayoutListener 造成 Activity 泄漏。
@@ -2470,7 +2483,12 @@ public final class DouyinHook {
                 // v2.9.4：lin= 底部输入条是否识别到；l3= 三区几何收集数；
                 // lhid= 上一轮真正藏掉的容器数。三项一起看就能定位「没判成直播 /
                 // 判成了但没收到容器 / 收到了但被排除」到底卡在哪一层。
-                + " lin=" + (liveInputSeen ? 1 : 0);
+                + " lin=" + (liveInputSeen ? 1 : 0)
+                // v3.6.5：触摸钩子到底挂没挂上（ime / die / vdt / none）。
+                // 3.6.0~3.6.4 挂的是一个不存在的 ViewRootImpl.dispatchTouchEvent，
+                // 而失败行只在进程启动时打一次、又正好落在日志被截断的头部，
+                // 用户报「触摸唤醒有问题」时完全无从判断。放进 HOOK 行就再也漏不掉。
+                + " tw=" + TouchWake.state;
         String key = head + " lhid=" + liveHiddenCount
                 + " ksAllow=" + ksRightAllow   // v3.0.4 P2 新增（唯一的 sig 改动）
                 + " act=" + currentActShort;   // v3.5.1 诊断：定位到具体页面
@@ -2772,7 +2790,10 @@ public final class DouyinHook {
         //
         // 取模相位不依赖任何本地状态：任何一次 tick 都直接由共享时钟算出此刻该藏还是该显，
         // 隐藏段恒等于 hideSec、显示段恒等于 showSec，且与 SystemUI 状态栏逐秒对齐。
-        long pos = now % (hideMs + showMs);
+        // v3.6.5：相位不再是「纯时钟取模」，而是可以被触摸重锚的。
+        // 原因见 phasePos() 的注释 —— 纯取模在用户动手的那一刻无法让开，
+        // 于是「碰一下亮、下一 tick 又黑」成了死循环。
+        long pos = phasePos(now, hideMs, showMs);
         boolean shouldHide = pos < hideMs;
         if (shouldHide && !hidden) {
             hideEnabled();
@@ -2808,7 +2829,37 @@ public final class DouyinHook {
         if (period <= 0L) {
             return false;
         }
-        return (SystemClock.elapsedRealtime() % period) < hideMs;
+        return phasePos(SystemClock.elapsedRealtime(), hideMs, showMs) < hideMs;
+    }
+
+    /**
+     * v3.6.5：可重锚的相位。
+     *
+     * <p>3.2.34 定的规则是「单调时钟对周期取模」，好处是隐藏段/显示段严格等长、
+     * 四个 App 与状态栏逐秒对齐，坏处是**它跟手指毫无关系**：用户伸手去点评论区的
+     * 那一秒正好落在隐藏段，就是「刚要点就没了」；触摸唤醒把他拉亮，下一个 tick
+     * 一算取模还在隐藏段，立刻又黑回去 —— 亮一下再黑，比一直黑更烦人。</p>
+     *
+     * <p>重锚（{@code phaseAnchor}）把「现在」定义成显示段的起点：一旦用户碰屏，
+     * 相位原点前移到 {@code now - hideMs}，接下来满 showSec 秒都落在显示段里。
+     * 用户不动手时锚点不动，周期照旧严格等长，防烧屏节奏一点也不松。</p>
+     *
+     * @param now     当前单调时钟（elapsedRealtime）
+     * @param hideMs  隐藏段长度
+     * @param showMs  显示段长度
+     * @return 相位内位置 [0, hideMs+showMs)
+     */
+    private static long phasePos(long now, long hideMs, long showMs) {
+        long period = hideMs + showMs;
+        if (period <= 0L) {
+            return 0L;
+        }
+        long a = phaseAnchor;
+        long t = a == 0L ? now : now - a;
+        if (t < 0L) {
+            t = 0L;
+        }
+        return t % period;
     }
 
     private static void hideEnabled() {
@@ -3300,6 +3351,18 @@ public final class DouyinHook {
         }
         // v2.9.2：悬浮球连带其子树永不透明化（防误收进区域后整块消失）
         if (isOwnOverlay(v)) {
+            return;
+        }
+        // v3.6.5：**主隐藏路径的宽限门**。
+        //
+        // 3.6.0 只在 hideSafe / hideGhost 两个入口加了 TouchWake.holding()，
+        // 但真正把控件压成透明的绝大多数调用走的是 hideDeep → 这里，以及
+        // 个人页 chrome / 底部 Tab 两处 direct 调用 —— 全都没有门。
+        // 结果就是：手指正按在屏幕上，周期到点照样一秒内把它变 INVISIBLE，
+        // 用户看到的是「刚要点，按钮没了」，也就是他反复说的那句。
+        // 放在这一层兜底，比在每个入口各加一道更彻底，也不怕以后新增调用点。
+        if (TouchWake.holding()) {
+            showDeep(v);
             return;
         }
         // v2.7.3：单个 view 失效（已 detach / 宿主校验）不得中断整轮隐藏，
@@ -4684,6 +4747,17 @@ public final class DouyinHook {
      */
     static void onUserTouch() {
         try {
+            // v3.6.5：先重锚，再拉亮。
+            //
+            // 顺序不能反：showAll 之后 tick 立刻会按相位重新判一次，若相位还在
+            // 隐藏段就当场又压回去 —— 这是 3.6.0~3.6.4「碰一下闪一下就消失」的
+            // 真正机制。重锚把此刻钉在显示段起点后，showAll 的结果才能立住。
+            long hideMs = Math.max(1, Config.hideSec) * 1000L;
+            phaseAnchor = SystemClock.elapsedRealtime() - hideMs;
+            if (hidden) {
+                hidden = false;
+            }
+            showAll();
             sweepTouched();
         } catch (Throwable ignored) {
         }

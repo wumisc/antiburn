@@ -47,6 +47,12 @@ public final class Controller {
 
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static boolean hidden = false;
+
+    /**
+     * v3.6.5：相位原点偏移（elapsedRealtime 基准）。0 = 未重锚，退回纯取模。
+     * 用户一碰屏就前移，让「现在」落在显示段起点；见 {@link #onTouchWake()}。
+     */
+    private static volatile long phaseAnchor = 0L;
     private static boolean started = false;
     /** 热重载退役标记：一旦置位，本轮 tick 与重排全部退出，绝不再抢新一代的活。 */
     private static volatile boolean retired = false;
@@ -103,6 +109,18 @@ public final class Controller {
                 + " brand=" + android.os.Build.BRAND + " device=" + android.os.Build.DEVICE
                 + " flyme=" + FLYME_ROM + " coloros=" + colorOs
                 + " base.os=" + (android.os.Build.VERSION.BASE_OS == null ? "?" : android.os.Build.VERSION.BASE_OS));
+
+        // ---- v3.6.5：交互感知（状态栏 / 导航栏） ----
+        // 用户摸屏就该立刻把状态栏导航栏放回来。SystemUI 有自己的一批 ViewRootImpl，
+        // 触摸链路和宿主 App 完全一样，所以直接复用同一个 TouchWake。
+        // 挂不上只是少了唤醒，周期隐藏照旧，不影响主功能。
+        TouchWake.onTap = new Runnable() {
+            @Override
+            public void run() {
+                onTouchWake();
+            }
+        };
+        TouchWake.install(cl);
 
         // ---- 状态栏窗口 ----
         // v2.7.6：StatusBarWindowView 在 Android 14+ / 部分 OEM（ColorOS 等）上被移除或改名，
@@ -826,6 +844,47 @@ public final class Controller {
     /** v2.7.3：本轮是否已排下一次，供 finally 判断要不要兜底重排。 */
     private static volatile boolean cycleScheduled = false;
 
+    /**
+     * v3.6.5：可重锚相位，口径与 DouyinHook 同名方法一致。
+     *
+     * <p>3.2.34 起状态栏也用「单调时钟对周期取模」，好处是四端逐秒对齐，
+     * 代价是用户伸手的那一刻无法让开。重锚后「碰屏 = 显示段起点」，
+     * 用户不动手时锚点不动，隐藏段依然严格等长。</p>
+     */
+    private static long phasePos(long now, long hideMs, long showMs) {
+        long period = hideMs + showMs;
+        if (period <= 0L) {
+            return 0L;
+        }
+        long a = phaseAnchor;
+        long t = a == 0L ? now : now - a;
+        if (t < 0L) {
+            t = 0L;
+        }
+        return t % period;
+    }
+
+    /**
+     * v3.6.5：用户触摸了屏幕 —— 把相位钉到显示段起点，并立刻让 tick 重算一次。
+     *
+     * <p>不在这里直接 {@code applyShow()}：那条路径依赖 statusView / navView 的
+     * 当前持有状态，交给 tick 统一处理才不会出现「拿的是上一窗口的引用」。
+     * 重排 0 延时即可，本回调本身就在主线程，不会与 tick 并发。</p>
+     */
+    private static void onTouchWake() {
+        if (Config.touchGrace <= 0) {
+            return;
+        }
+        try {
+            long hid = Math.max(1, Config.hideSec) * 1000L;
+            phaseAnchor = SystemClock.elapsedRealtime() - hid;
+            handler.removeCallbacks(cycleRunnable);
+            scheduleCycle(0);
+        } catch (Throwable t) {
+            Log.e(TAG, "touch wake failed", t);
+        }
+    }
+
     /** 唯一周期调度入口，避免多路径重复排队。 */
     private static void scheduleCycle(long delayMs) {
         if (retired) {
@@ -1182,7 +1241,8 @@ public final class Controller {
         lyricOwner = "";
         long hideMs = Math.max(1, Config.hideSec) * 1000L;
         long showMs = Math.max(1, Config.showSec) * 1000L;
-        long pos = now % (hideMs + showMs);
+        // v3.6.5：可重锚相位（触摸后让开），语义与 DouyinHook.phasePos 完全一致。
+        long pos = phasePos(now, hideMs, showMs);
         // v3.4.27：状态栏常隐。仍受「状态栏」总开关约束。
         // v3.4.33：不再短路 shouldHide —— 那是把导航栏一起拖下水的老写法（见下面的独立通道）。
         boolean alwaysHide = Config.enableStatusBar && Config.statusBarAlwaysHide;
