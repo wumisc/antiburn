@@ -498,17 +498,28 @@ public final class Config {
 
         if (ctx == null) {
             state = "no-context";
+        } else if (ConfigProvider.resolverFor(ctx) == null) {
+            // v3.6.7：连模块包上下文都拿不到，连试都不用试，日志里直接说明白
+            state = "no-resolver";
         } else if (liveCalls.get() >= MAX_LIVE_CALLS) {
             state = "provider-exhausted";
         } else if (callBusy.compareAndSet(false, true)) {
             final Context c = ctx;
+            // v3.6.7：resolver 必须从「模块包的身份」拿。宿主进程自己的 package 里
+            // 没有我们的 authority，直接 c.getContentResolver() 会抛
+            // Unknown authority（真机日志里红果三个进程就是这么失败的），
+            // 一旦失败这里只能吃文件副本 —— 用户改的设置看起来「没生效」。
+            final android.content.ContentResolver cr = ConfigProvider.resolverFor(c);
             final String[] out = new String[1];
             liveCalls.incrementAndGet();
             Thread call = new Thread(() -> {
                 try {
+                    if (cr == null) {
+                        return;
+                    }
                     Bundle req = new Bundle();
                     req.putString(ConfigProvider.KEY_TOKEN, ConfigProvider.TOKEN);
-                    Bundle b = c.getContentResolver().call(
+                    Bundle b = cr.call(
                             Uri.parse("content://" + ConfigProvider.AUTHORITY),
                             ConfigProvider.METHOD_GET, null, req);
                     if (b != null) {

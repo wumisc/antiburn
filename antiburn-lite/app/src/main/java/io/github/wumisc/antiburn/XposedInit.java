@@ -231,7 +231,14 @@ public class XposedInit implements IXposedHookLoadPackage {
             android.os.Bundle b = new android.os.Bundle();
             b.putString(ConfigProvider.KEY_TOKEN, ConfigProvider.TOKEN);
             b.putString(ConfigProvider.KEY_LOG, line);
-            ctx.getContentResolver().call(
+            // v3.6.7：宿主进程自己的 resolver 解析不到模块 authority（Unknown authority），
+            // 这条回传一直静默失败 —— 真机日志里 INJECTED 行数为 0，一部分原因就是这个。
+            // 统一换成「以模块包身份拿到的 resolver」。
+            android.content.ContentResolver cr = ConfigProvider.resolverFor(ctx);
+            if (cr == null) {
+                return;
+            }
+            cr.call(
                     android.net.Uri.parse("content://" + ConfigProvider.AUTHORITY),
                     ConfigProvider.METHOD_PUT_LOG, null, b);
         } catch (Throwable ignored) {

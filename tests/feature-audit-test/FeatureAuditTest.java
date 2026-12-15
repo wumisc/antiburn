@@ -2063,8 +2063,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 205
-                    && "3.6.6".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 206
+                    && "3.6.7".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2141,8 +2141,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 205
-                    && "3.6.6".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 206
+                    && "3.6.7".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2180,8 +2180,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 205
-                    && "3.6.6".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 206
+                    && "3.6.7".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2223,8 +2223,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 205
-                    && "3.6.6".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 206
+                    && "3.6.7".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2300,8 +2300,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 205
-                    && "3.6.6".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 206
+                    && "3.6.7".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2345,8 +2345,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 205
-                    && "3.6.6".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 206
+                    && "3.6.7".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2614,7 +2614,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 205 && "3.6.6".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 206 && "3.6.7".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3711,7 +3711,7 @@ public class FeatureAuditTest {
                     // v3.4.27 授权改动：状态栏常隐相位短路（lastAlwaysHide + alwaysHide 三行），基线重锁
                     // v3.5.9 授权改动：Config 新增 eye_dark_follow（深色跟随开关）+ 解析分支，基线重锁
                     {"Controller.java", "570a802f1ccdf457b83576e432788ca6a0c55ee1eae4d50b132d0ed6c6ad6df1"},
-                    {"Config.java", "610124fc19c930d7f73162a28585784f47fa3446e6ac8f2697c25697b89efd83"},
+                    {"Config.java", "b19d7d34866336eb67f8907ca4acda78b2712f770229f550ef2512a196615236"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3881,7 +3881,7 @@ public class FeatureAuditTest {
 
             // G8 · 越界哈希零改（G8a 冻结 8 文件）+ 授权/无障碍文件基线（实测值，待主理人复核锁定）
             String[][] p1Frozen = {
-                    {"Config.java",      "610124fc19c930d7f73162a28585784f47fa3446e6ac8f2697c25697b89efd83"},
+                    {"Config.java",      "b19d7d34866336eb67f8907ca4acda78b2712f770229f550ef2512a196615236"},
                     // v3.0.16 授权改动：enable_app_overlay 默认 1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3994,8 +3994,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 205
-                    && "3.6.6".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 206
+                    && "3.6.7".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6153,6 +6153,32 @@ public class FeatureAuditTest {
             String ui128 = stripComments(read(dir.resolve("MainActivity.kt")));
             check(ui128.contains("仅 4 个视频 App") && ui128.contains("eyeWarmScope = v"),
                     "T-128-A11 设置页有作用范围两档，可切", "");
+        }
+
+        // ---------- T-129 v3.6.7 authority 解析改走模块包身份 ----------
+        System.out.println();
+        System.out.println("== T-129 跨进程 authority 解析（Unknown authority 修复） ==");
+        {
+            String cp129 = stripComments(read(dir.resolve("ConfigProvider.java")));
+            check(cp129.contains("public static android.content.ContentResolver resolverFor(Context host)")
+                            && cp129.contains("createPackageContext(BuildConfig.APPLICATION_ID"),
+                    "T-129-A1 以模块包身份 createPackageContext 取 resolver", "");
+            check(cp129.contains("moduleResolver") && cp129.contains("resolverRetryAt"),
+                    "T-129-A2 成功结果缓存 + 失败 60 秒冷却，不每轮问 PackageManager", "");
+            String cfg129 = stripComments(read(dir.resolve("Config.java")));
+            check(cfg129.contains("ConfigProvider.resolverFor(c)")
+                            && !cfg129.contains("c.getContentResolver().call("),
+                    "T-129-A3 取配置不再用宿主自己的 ContentResolver", "");
+            check(cfg129.contains("\"no-resolver\""),
+                    "T-129-A4 拿不到 resolver 时状态可辨（no-resolver）", "");
+            String lx129 = stripComments(read(dir.resolve("LibXposedEntry.java")));
+            check(lx129.contains("ConfigProvider.resolverFor(app)")
+                            && !lx129.contains("app.getContentResolver().call("),
+                    "T-129-A5 热重载记账同样走模块包 resolver", "");
+            String xi129 = stripComments(read(dir.resolve("XposedInit.java")));
+            check(xi129.contains("ConfigProvider.resolverFor(ctx)")
+                            && !xi129.contains("ctx.getContentResolver().call("),
+                    "T-129-A6 注入证据回传同样走模块包 resolver", "");
         }
 
         // ---------- T-126 v3.6.2 护眼暖色滤镜（真·偏色层）----------

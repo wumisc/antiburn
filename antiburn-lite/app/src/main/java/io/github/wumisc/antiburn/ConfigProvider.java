@@ -28,6 +28,68 @@ import java.io.File;
 public final class ConfigProvider extends ContentProvider {
 
     public static final String AUTHORITY = "io.github.wumisc.antiburn.config";
+
+    /**
+     * v3.6.7：给「另一个进程」一个能解析本模块 authority 的 ContentResolver。
+     *
+     * <p>真机日志（LSPosed 错误报告 2026-12-14）里有一类失败：红果的 main / push /
+     * downloader 三个进程热重载后回传状态时抛
+     * {@code IllegalArgumentException: Unknown authority io.github.wumisc.antiburn.config}。
+     * 同一次重载里 SystemUI 与抖音却是成功的。</p>
+     *
+     * <p>原因是 ContentResolver 解析 authority 时看的是**当前进程所属应用**的
+     * provider 表：宿主（红果 / 抖音）自己的包信息里当然没有我们的 provider，
+     * 多进程宿主各进程的 PackageManager 缓存刷新时机又不一样，于是时成时败。
+     * 正确做法是先用 {@code createPackageContext} 以模块包的身份取 Context，
+     * 再从它上面拿 resolver —— 这样解析走的是模块自己的 provider 声明。</p>
+     *
+     * <p>换句话说不只是那条「热重载通知」失败：{@link Config#fetchRemote()} 读配置
+     * 走的是同一个 authority，一旦解析不到就只能回落文件副本，用户改了设置却看着
+     * 「没反应」，多半就是这一层丢了。所以两条链路统一走这里。</p>
+     *
+     * @param host 当前进程的 Context（宿主 Application 或模块自己的 Context）
+     * @return 可用的 resolver；连模块包上下文都拿不到时返回 null，由调用方回落
+     */
+    public static android.content.ContentResolver resolverFor(Context host) {
+        if (host == null) {
+            return null;
+        }
+        android.content.ContentResolver ok = moduleResolver;
+        if (ok != null) {
+            return ok;
+        }
+        try {
+            String self = host.getPackageName();
+            if (BuildConfig.APPLICATION_ID.equals(self)) {
+                // 模块自己的进程：authority 就在自己身上，不用绕
+                moduleResolver = host.getContentResolver();
+                return moduleResolver;
+            }
+        } catch (Throwable ignored) {
+        }
+        // 失败也在 60 秒内不再重试：createPackageContext 要问 PackageManager，
+        // 而 Config 的取配置是 1.5 秒一轮，失败后每轮都去问一次纯属浪费。
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now < resolverRetryAt) {
+            return null;
+        }
+        try {
+            Context m = host.createPackageContext(BuildConfig.APPLICATION_ID,
+                    Context.CONTEXT_IGNORE_SECURITY);
+            if (m != null) {
+                moduleResolver = m.getContentResolver();
+                return moduleResolver;
+            }
+        } catch (Throwable ignored) {
+        }
+        resolverRetryAt = now + 60000L;
+        return null;
+    }
+
+    /** v3.6.7：解析成功的 resolver 缓存（进程内唯一，宿主 Context 不变）。 */
+    private static volatile android.content.ContentResolver moduleResolver;
+    /** 解析失败后的冷却截止时刻（elapsedRealtime）。 */
+    private static volatile long resolverRetryAt;
     public static final String METHOD_GET = "antiburn_get_conf";
     public static final String KEY_CONF = "conf";
     /** v2.8.2：被注入进程写不出公共日志时的回传通道，由 App 进程代写。 */

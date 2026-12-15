@@ -246,7 +246,15 @@ public class LibXposedEntry extends XposedModule {
             } catch (Throwable ignored) {
                 // 拿不到包名就只记全局时间，行为退回 v3.4.39
             }
-            app.getContentResolver().call(
+            // v3.6.7：用模块包身份拿 resolver。宿主自己的 ContentResolver 解析不到
+            // 我们的 authority，真机日志里红果 main / push / downloader 三个进程
+            // 就因此抛 Unknown authority（SystemUI / 抖音当时是成功的）。
+            android.content.ContentResolver cr = ConfigProvider.resolverFor(app);
+            if (cr == null) {
+                safeLog("hot reload note skipped: no module resolver");
+                return;
+            }
+            cr.call(
                     Uri.parse("content://" + ConfigProvider.AUTHORITY),
                     ConfigProvider.METHOD_PUT_RELOAD, null, req);
             safeLog("hot reload noted to app");
