@@ -2796,9 +2796,14 @@ public final class DouyinHook {
         long pos = phasePos(now, hideMs, showMs);
         boolean shouldHide = pos < hideMs;
         if (shouldHide && !hidden) {
-            hideEnabled();
-            hidden = true;
-            phaseAt = now;   // 仅观测：记录进入隐藏相位时刻，不参与判定
+            // v3.6.8：显模式（forceShow）下不进隐藏态。3.0.19 起 hideEnabled 本身会
+            // 让位，但 tick 仍无条件 hidden=true，日志里出现 hid=true/fs=1 自相矛盾，
+            // 并让后续恢复分支多做一次无谓的 showAll。
+            if (!forceShow) {
+                hideEnabled();
+                hidden = true;
+                phaseAt = now;   // 仅观测：记录进入隐藏相位时刻，不参与判定
+            }
         } else if (!shouldHide && hidden) {
             showAll();
             hidden = false;
@@ -5670,9 +5675,24 @@ public final class DouyinHook {
     private static void toggleForceShow() {
         forceShow = !forceShow;
         XposedInit.diagForce("BALL click pkg=" + selfPkg + " forceShow=" + forceShow);
+        long hideMs = Math.max(1, Config.hideSec) * 1000L;
         if (forceShow) {
             showAll();   // 立即显示所有被隐藏控件
+            hidden = false;
+            // 显模式：相位钉在显示段起点，且 tick 在 forceShow 下不再进入隐藏态
+            phaseAnchor = SystemClock.elapsedRealtime() - hideMs;
         } else {
+            // v3.6.8：显式「隐」必须当场生效。
+            //
+            // 3.6.5 起这次点击被两处抵消（真机日志 id=194，点完 forceShow=false 后
+            // hid 全程 false、界面纹丝不动）：
+            // ① 点球这一下也是触摸 → TouchWake.holding() 宽限期内 hideSafe /
+            //    transparentDeep / hideGhost 全把隐藏转成 showDeep；
+            // ② 触摸重锚把相位钉在显示段起点 → 接下来 showSec 秒 tick 都不判隐藏。
+            // clear() 抹掉这次触摸的宽限；锚点挪到隐藏段起点（pos=0）；立刻隐藏一轮。
+            TouchWake.clear();
+            phaseAnchor = SystemClock.elapsedRealtime();
+            hidden = true;
             hideEnabled();
         }
         if (ballView instanceof TextView) {
@@ -5699,6 +5719,9 @@ public final class DouyinHook {
             Context ctx = decor.getContext();
             DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
             TextView b = new TextView(ctx);
+            // v3.6.8：气泡与球同属模块自己的浮层。以前没打标记，隐藏轮扫到右缘的
+            // 矮小 View 时可能把它当按钮收走（转成 INVISIBLE），提示半路消失还进台账。
+            b.setTag(BALL_TAG);
             b.setText(text);
             b.setTextSize(12);
             b.setTextColor(0xFFFFFFFF);

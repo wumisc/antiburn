@@ -2063,8 +2063,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 206
-                    && "3.6.7".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 207
+                    && "3.6.8".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2141,8 +2141,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 206
-                    && "3.6.7".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 207
+                    && "3.6.8".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2180,8 +2180,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 206
-                    && "3.6.7".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 207
+                    && "3.6.8".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2223,8 +2223,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 206
-                    && "3.6.7".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 207
+                    && "3.6.8".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2300,8 +2300,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 206
-                    && "3.6.7".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 207
+                    && "3.6.8".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2345,8 +2345,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 206
-                    && "3.6.7".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 207
+                    && "3.6.8".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2614,7 +2614,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 206 && "3.6.7".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 207 && "3.6.8".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3518,7 +3518,9 @@ public class FeatureAuditTest {
                                     // v3.5.6 授权改动：HOOK 行判重键拆稳定字段（功耗）。rgeo/l3/rrej 每帧
                     // 都在变，旧 sig 判重等于永不命中 —— 真机 48 分钟 279 条 HOOK 行。
                     // 改动后基线重锁，并额外断言「判重用的是 key 而不是 sig」。
-                    check("32a98bebc5b9f76465edc6dc557a1872fdd210e433a1a717af7dce7231cf2f96".equals(dyNormHash)
+                    // v3.6.8 授权改动：悬浮球显隐切换立即生效（toggleForceShow 清宽限/重锚，
+                    // tick 在 forceShow 下不进隐藏态，引导气泡打 BALL_TAG），归一化基线重锁。
+                    check("f453bb0f4ae7576615999f6a65d9b738b0491714d0d0e78dcb17d1aada66fd8b".equals(dyNormHash)
                             && count(dyNorm, Pattern.quote("key.equals(lastHookSig)")) == 1
                             && count(dyNorm, Pattern.quote("lastHookSig = key;")) == 1
                             && fetchLines == 11
@@ -3994,8 +3996,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 206
-                    && "3.6.7".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 207
+                    && "3.6.8".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6179,6 +6181,36 @@ public class FeatureAuditTest {
             check(xi129.contains("ConfigProvider.resolverFor(ctx)")
                             && !xi129.contains("ctx.getContentResolver().call("),
                     "T-129-A6 注入证据回传同样走模块包 resolver", "");
+        }
+
+        // ---------- T-130 v3.6.8 悬浮球「隐」切换立即生效 ----------
+        System.out.println();
+        System.out.println("== T-130 悬浮球显隐切换（触摸宽限/相位重锚不再吞掉「隐」） ==");
+        {
+            String tw130 = stripComments(read(dir.resolve("TouchWake.java")));
+            check(tw130.contains("static void clear()") && tw130.contains("lastTouchAt = 0L;"),
+                    "T-130-A1 TouchWake.clear() 抹掉最后一次触摸，立刻结束宽限期", "");
+            String hook130 = stripComments(read(dir.resolve("DouyinHook.java")));
+            String toggle130 = slice(hook130, "private static void toggleForceShow()",
+                    "private static void showBallBubble(");
+            check(toggle130.contains("TouchWake.clear();")
+                            && toggle130.contains("phaseAnchor = SystemClock.elapsedRealtime();"),
+                    "T-130-A2 切到「隐」：清宽限 + 锚点挪到隐藏段起点", "");
+            int clearIdx = toggle130.indexOf("TouchWake.clear();");
+            int hideIdx = toggle130.indexOf("hideEnabled();");
+            check(clearIdx > 0 && hideIdx > clearIdx,
+                    "T-130-A3 先清宽限再 hideEnabled（顺序反了仍会被转成显示）", "");
+            check(toggle130.contains("hidden = true;"),
+                    "T-130-A4 切换即进入隐藏态（下一 tick 不会按旧 hidden=false 空转）", "");
+            check(toggle130.contains("phaseAnchor = SystemClock.elapsedRealtime() - hideMs;"),
+                    "T-130-A5 切到「显」：锚点钉在显示段起点，showSec 内不被相位抢回", "");
+            check(hook130.contains("if (!forceShow) {\n                hideEnabled();")
+                            && count(hook130, "TouchWake.holding()") == 3,
+                    "T-130-A6 tick 在显模式下不进入隐藏态；三个宽限门仍在", "");
+            String bubble130 = slice(hook130, "private static void showBallBubble(",
+                    "private static final Runnable bubbleFade");
+            check(bubble130.contains("b.setTag(BALL_TAG);"),
+                    "T-130-A7 引导气泡打 BALL_TAG，隐藏轮不会把自己人收走", "");
         }
 
         // ---------- T-126 v3.6.2 护眼暖色滤镜（真·偏色层）----------
