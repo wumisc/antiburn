@@ -1347,9 +1347,11 @@ public final class DouyinHook {
             return;
         }
         ViewGroup g = (ViewGroup) v;
-        if (containsVideoSurface(g, 0)) {
-            return;
-        }
+        // v3.6.9：不能因子树里含视频画面就整棵 return。播放画面与底栏同在 DecorView 下
+        // （抖音作品详情/合集/相关影视详情页 UltraDetailActivity 即如此），旧代码在根节点
+        // 就被剪掉，合集条 / 评论输入条永远收不到（日志 SCAN bottom=x1 只剩一条 TabLayout）。
+        // 改为：含视频画面的容器自身不当候选，但继续向下找底栏。
+        boolean hasVideo = containsVideoSurface(g, 0);
         int[] l = loc(g);
         int sh = screenH(g);
         int sw = screenW(g);
@@ -1360,7 +1362,7 @@ public final class DouyinHook {
         int[] rl = loc(g.getRootView());
         int baseY = rl != null ? rl[1] : 0;
         int bottomInRoot = l != null ? l[1] + h - baseY : 0;
-        if (l != null && sh > 0 && sw > 0 && h > 0
+        if (l != null && sh > 0 && sw > 0 && h > 0 && !hasVideo
                 && w >= sw * 0.5f && h <= sh * 0.14f && bottomInRoot >= sh * 0.86f
                 && !hasQuietHint(g, 2)
                 && (hasEditBox(g, 2) || hasBottomChromeText(g, 2))
@@ -1706,6 +1708,12 @@ public final class DouyinHook {
         }
         int w = screenW(g);
         if (w <= 0 || g.getWidth() < w * 0.25f) {
+            return -1;
+        }
+        // v3.6.9：横向必须与当前屏有交集。抖音作品详情页 UltraDetailActivity 的横向
+        // 预加载页会带一份整屏宽顶栏（日志 SCAN top=MeasureOnceRelativeLayout2 pos=(1280,152)，
+        // 整块在屏外），旧版没有屏内检查，scan 选中了屏外那份，真正在屏内的顶栏永远收不到。
+        if (loc[0] >= w || loc[0] + g.getWidth() <= 0) {
             return -1;
         }
         return g.getWidth() + g.getChildCount() * 10;
@@ -4300,7 +4308,31 @@ public final class DouyinHook {
      * <p>三种写法都覆盖：原生 EditText、hint 文案（未输入时 getText() 为空）、
      * Compose / 自定义输入条（类名不含 EditText 但 TextView 文案能命中）。
      * 只认屏幕下方 28% 区域内的，顶部搜索框不会被算进来。</p>
+     *
+     * <p>v3.6.9 修正：抖音「作品详情 / 合集 / 相关影视」播放页（UltraDetailActivity）
+     * 底部同样有一条真 EditText 评论输入框（「发条评论，和大家一起讨论」），
+     * 旧版「底部任意 EditText」口径把它误判成直播输入条，整页被 livePaused 锁死。
+     * 评论占位文案先经 {@link #isCommentInputBox} 排除，不再算直播输入条。</p>
      */
+    /**
+     * v3.6.9：评论区输入框识别（作品详情 / 合集 / 相关影视详情页底部常驻）。
+     *
+     * <p>抖音 UltraDetailActivity（从别人主页作品、合集、相关影视、搜索结果进入的播放页）
+     * 底部常驻评论输入框，真机日志 {@code EditText id=eyt b=91,2590,830,2668
+     * t=发条评论，和大家一起讨论}。它和直播间「说点什么…」输入条一样位于屏幕下 28%，
+     * 旧版 hasLiveInputBar 把底部任意 EditText 都当直播输入条 → 整页被误判直播暂停 →
+     * hideEnabled() 只走 hideLiveAreas()（先 showAll 再只藏直播候选），右侧互动列 /
+     * 顶栏 / 底栏整页不隐藏。评论区占位文案带「评论 / 善语结善缘 / 恶语伤人心 / 友善」，
+     * 直播间输入条不含这些词，据此排除。</p>
+     */
+    private static boolean isCommentInputBox(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return false;
+        }
+        return raw.contains("评论") || raw.contains("善语结善缘")
+                || raw.contains("恶语伤人心") || raw.contains("友善");
+    }
+
     private static boolean hasLiveInputBar(View v, int depth) {
         if (v == null || depth > MAX_DEPTH || v.getVisibility() == View.GONE) {
             return false;
@@ -4309,14 +4341,23 @@ public final class DouyinHook {
         int h = screenH(v);
         boolean inBottom = l != null && h > 0 && l[1] > h * 0.72f;
         if (inBottom && v instanceof android.widget.EditText) {
-            return true;
+            android.widget.EditText et = (android.widget.EditText) v;
+            String box = normText(et.getText()) + " " + normText(et.getHint())
+                    + " " + normText(et.getContentDescription());
+            // v3.6.9：作品详情 / 合集 / 相关影视详情页（UltraDetailActivity）底部常驻的是
+            // 评论输入框（真机日志 id=eyt「发条评论，和大家一起讨论」），同样是底部 EditText。
+            // 旧版一律当直播输入条 → 整页被误判直播暂停 → hideEnabled 只走 hideLiveAreas()，
+            // 右侧互动列 / 顶栏 / 底栏整页不隐藏。评论占位符带「评论 / 友善」等词，直播输入条不带。
+            return !isCommentInputBox(box);
         }
         if (v instanceof android.widget.TextView) {
             android.widget.TextView tv = (android.widget.TextView) v;
-            String t = normText(tv.getText()) + " " + normText(tv.getHint());
-            if (t.contains("说点什么") || t.contains("说点啥") || t.contains("发个弹幕")
+            String t = normText(tv.getText()) + " " + normText(tv.getHint())
+                    + " " + normText(tv.getContentDescription());
+            if (!isCommentInputBox(t)
+                    && (t.contains("说点什么") || t.contains("说点啥") || t.contains("发个弹幕")
                     || t.contains("聊点什么") || t.contains("和大家说点")
-                    || t.contains("评论一下")) {
+                    || t.contains("评论一下"))) {
                 return true;
             }
         }
