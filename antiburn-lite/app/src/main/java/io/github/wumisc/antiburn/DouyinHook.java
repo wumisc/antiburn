@@ -447,6 +447,7 @@ public final class DouyinHook {
         if (ballIdleHidden && ballView != null) {
             ballIdleHidden = false;
             try {
+                ballView.setVisibility(View.VISIBLE);
                 ballView.setAlpha(0.94f);
             } catch (Throwable ignored) {
             }
@@ -464,6 +465,7 @@ public final class DouyinHook {
             if (ballIdleHidden) {
                 ballIdleHidden = false;
                 try {
+                    b.setVisibility(View.VISIBLE);
                     b.setAlpha(0.94f);
                 } catch (Throwable ignored) {
                 }
@@ -478,13 +480,17 @@ public final class DouyinHook {
         if (idle && !ballIdleHidden) {
             ballIdleHidden = true;
             try {
+                // v3.6.11：alpha=0 仍会被点中（摸到那块空白就触发显示/隐藏切换）。
+                // 同时置 INVISIBLE，触摸由 TouchWake 唤醒后恢复 VISIBLE。
                 b.setAlpha(0f);
+                b.setVisibility(View.INVISIBLE);
             } catch (Throwable ignored) {
             }
             XposedInit.diagForce("BALL idle-hide pkg=" + selfPkg);
         } else if (!idle && ballIdleHidden) {
             ballIdleHidden = false;
             try {
+                b.setVisibility(View.VISIBLE);
                 b.setAlpha(0.94f);
             } catch (Throwable ignored) {
             }
@@ -1459,6 +1465,19 @@ public final class DouyinHook {
     }
 
     /** 底部固定条文案：评论输入条 / 合集条 / 下一集 */
+    /** v3.6.11：取资源 id 的短名；取不到返回空串（不抛异常）。 */
+    private static String viewIdName(View v) {
+        try {
+            int id = v == null ? View.NO_ID : v.getId();
+            if (id == View.NO_ID || id == 0) {
+                return "";
+            }
+            return v.getResources().getResourceEntryName(id);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     private static boolean hasBottomChromeText(View v, int depth) {
         if (v == null || depth > MAX_DEPTH) {
             return false;
@@ -1466,6 +1485,14 @@ public final class DouyinHook {
         if (v instanceof TextView) {
             TextView tv = (TextView) v;
             String t = normText(tv.getText()) + " " + normText(tv.getHint());
+            // v3.6.11：抖音主页信息流/作品详情页左下角的作者行（id=title，文案 @xxx）与文案
+            // （id=desc）。真机 NDUMP：作者行容器 79%x2.9%@y87.7%、文案容器 74%x3.4%@y91.1%，
+            // 均为贴底矮横条，被底部 chrome 收走后与导航栏同轮隐藏。
+            String idn = viewIdName(tv);
+            if ("desc".equals(idn)
+                    || ("title".equals(idn) && normText(tv.getText()).startsWith("@"))) {
+                return true;
+            }
             if (t.contains("有什么想法") || t.contains("展开说说") || t.contains("说点什么")
                     || t.contains("合集") || t.contains("下一集")) {
                 return true;
@@ -3068,7 +3095,6 @@ public final class DouyinHook {
         // 抖音（非 isVideoApp 也非 isDrama）被整个漏掉，applyMute 永远不跑，
         // 真机反馈「抖音静音按钮还是存在」的根因就在这一行。applyMute 内部自己
         // 按 audioKind 判静音开关 / 呈现方式 / 空指针，调用方不需要再筛。
-        applyMute(lastRoot, videoKind());
         boolean dSwipe = isDrama && Config.enableDramaSwipe;
         // 开关关的区域立即恢复（不等到显示窗口），避免"明明关了导航栏还是消失"
         if (dLike) {
@@ -3206,6 +3232,10 @@ public final class DouyinHook {
                 showDeep(v);
             }
         }
+        // v3.6.11：静音轮挪到所有区域隐藏之后 —— MuteHit 只认 isShown() 的节点，先把
+        // 右侧互动列/底栏藏成 INVISIBLE，心跳/评论这些同尺寸的近方图标就不会再抢走
+        // 静音键的 2 个名额；四家统一调用，与区域开关无关。
+        applyMute(lastRoot, videoKind());
         // v3.4.44：区域自检 —— 开关开着，却连续 3 轮一个容器都收不到，落一条 REGION MISS。
         // 这是「开关开了没反应」唯一的可诊断出口：B站 顶/底/角落解禁后若该版本没有对应容器，
         // 日志里能直接看到缺哪一段，而不是靠猜。每进程只落一条，不刷日志。
@@ -4399,7 +4429,12 @@ public final class DouyinHook {
             return false;
         }
         return raw.contains("评论") || raw.contains("善语结善缘")
-                || raw.contains("恶语伤人心") || raw.contains("友善");
+                || raw.contains("恶语伤人心") || raw.contains("友善")
+                // v3.6.11：抖音图文/作品详情页（UltraDetailActivity）底部的评论框占位文案是
+                // 「有什么想法，展开说说」——旧词表只认「评论」，它被当成直播输入条 →
+                // livePaused 误判为 true → 整页只走 hideLiveAreas，右列/底部/静音全不藏。
+                || raw.contains("有什么想法") || raw.contains("展开说说")
+                || raw.contains("有爱评论") || raw.contains("留下你的精彩");
     }
 
     private static boolean hasLiveInputBar(View v, int depth) {
@@ -7198,6 +7233,36 @@ public final class DouyinHook {
         return s2.length() >= 2 && s2.length() <= 16 && s2.startsWith("@");
     }
 
+    /** v3.6.11：红果左下角弹幕开关（「弹✓」/「弹幕」）。 */
+    private static boolean isDramaDanmakuToggle(CharSequence cs) {
+        String s2 = normText(cs);
+        return s2.length() >= 1 && s2.length() <= 3 && s2.startsWith("弹");
+    }
+
+    /** 左下角小按钮的几何：屏幕宽度 5%~14%、高度 3%~14%、近方、位于左下带。 */
+    private static boolean dramaButtonGeoOk(View v) {
+        int w = screenW(v);
+        int h = screenH(v);
+        if (w <= 0 || h <= 0 || v.getWidth() <= 0 || v.getHeight() <= 0) {
+            return false;
+        }
+        int vw = v.getWidth();
+        int vh = v.getHeight();
+        if (vw < w * 0.05f || vw > w * 0.14f || vh < h * 0.03f || vh > h * 0.14f) {
+            return false;
+        }
+        if (Math.abs(vw - vh) > w * 0.035f) {
+            return false;
+        }
+        int[] l = loc(v);
+        if (l == null) {
+            return false;
+        }
+        float cx = l[0] + vw / 2f;
+        float cy = l[1] + vh / 2f;
+        return cx < w * 0.30f && cy > h * 0.55f && cy < h * 0.85f;
+    }
+
     private static boolean dramaAuthorGeoOk(View v) {
         int w = screenW(v);
         int h = screenH(v);
@@ -7651,7 +7716,11 @@ public final class DouyinHook {
             // v3.6.10：红果漫剧播放页左下角「@作者名」（@提莫漫剧）也是常亮静态文本，补一条锚点：
             // @ 开头、整串 ≤16 字、落在屏幕中下部且不满把宽（排除顶部标题栏与长文案）。
             boolean authorHit = isDramaAuthorLine(t) && dramaAuthorGeoOk(v);
-            if ((targetTextHit(v, DRAMA_KEYS) && !isCountLike(t)) || titleHit || authorHit) {
+            // v3.6.11：红果漫剧页左下角的弹幕开关按钮文案是「弹✓」（不是完整的「弹幕」），
+            // 内容描述也可能为空 —— 按「弹」开头短文案 + 左下角近方按钮补一条锚点。
+            boolean danmakuHit = isDramaDanmakuToggle(t) && dramaButtonGeoOk(v);
+            if ((targetTextHit(v, DRAMA_KEYS) && !isCountLike(t)) || titleHit || authorHit
+                    || danmakuHit) {
                 // v3.0.11 P0b：用户主页/作品列表上下文跳过（红果剧集页通常返回 false）
                 if (isProfileListContext(v)) {
                     return;

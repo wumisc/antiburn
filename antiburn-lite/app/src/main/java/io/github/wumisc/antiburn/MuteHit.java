@@ -167,7 +167,10 @@ final class MuteHit {
             return;
         }
         try {
-            if (host.isOwnOverlay(v) || v.getVisibility() == View.GONE) {
+            // v3.6.11：isShown() 同时覆盖「父容器被上一轮 hideSafe 压成 INVISIBLE」的情况。
+            // 旧版只判自身 GONE，右侧互动列里的心形/评论图标（同为近方小叶子）会抢在
+            // 真正的静音键之前占满 MAX_HITS=2 —— 日志 MUTE x2 hid 但静音键纹丝不动即此。
+            if (host.isOwnOverlay(v) || !v.isShown()) {
                 return;
             }
             if (hit(v, kind, host, w, h)) {
@@ -270,7 +273,7 @@ final class MuteHit {
      * v3.4.24 的原实现就是 {@code !(ViewGroup) && !(TextView)}，这里原样保留。
      */
     private static boolean geometry(View v, VideoApps.Kind kind, Host host, int w, int h) {
-        if (v instanceof ViewGroup || v instanceof TextView) {
+        if (v instanceof TextView) {
             return false;
         }
         int vw = v.getWidth();
@@ -296,6 +299,15 @@ final class MuteHit {
         if (Math.abs(vw - vh) > w * 0.035f) {
             return false;
         }
+        // v3.6.11：抖音主页静音键本体是 143x143 的 FrameLayout（id=syg/ssh），图标只是
+        // 里面的子 ImageView；只藏子 ImageView 会留下白色圆底继续烧屏。小尺寸近方容器
+        // （≤3 个子、不含文字）与叶子同等对待，整只按钮一起藏。
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            if (g.getChildCount() == 0 || g.getChildCount() > 3 || containsTextView(g, 0)) {
+                return false;
+            }
+        }
         if (host.containsVideoSurface(v)) {
             return false;
         }
@@ -305,10 +317,33 @@ final class MuteHit {
         }
         float cx = l[0] + vw / 2f;
         float cy = l[1] + vh / 2f;
+        // v3.6.11：只收当前屏幕内的节点 —— 信息流预加载的下一页/上一页静音键也在同一几何带，
+        // 不校验屏幕范围会把 2 个配额先塞满，当前页的反而没收。
+        if (cx <= 0 || cx >= w || cy <= 0 || cy >= h) {
+            return false;
+        }
         // 右下（竖屏主位置）与右上（横屏 / B站全屏）两条带；右缘中部是头像与互动列，不碰。
         boolean bottomRight = cx > w * 0.72f && cy > h * 0.60f;
         boolean topRight = cx > w * 0.72f && cy < h * 0.18f;
         return bottomRight || topRight || dramaBottomLeft;
+    }
+
+    private static boolean containsTextView(View v, int depth) {
+        if (v == null || depth > 4) {
+            return false;
+        }
+        if (v instanceof TextView) {
+            return true;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (containsTextView(g.getChildAt(i), depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** 视图是否真的在屏幕里（排除被滚出屏幕的复用节点）。 */
