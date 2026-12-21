@@ -200,6 +200,7 @@ public final class ConfStore {
         sb.append("enable_navigation=0\n");
         sb.append("enable_poem=0\n");
         sb.append("enable_ball=0\n");
+        sb.append("enable_ball_auto_hide=1\n");
         sb.append("enable_log=0\n");
         sb.append("enable_icon=0\n");
         // v2.7.4：默认界面方案按机型识别（魅族 → flyme）。配置文件里已有 ui_style 时

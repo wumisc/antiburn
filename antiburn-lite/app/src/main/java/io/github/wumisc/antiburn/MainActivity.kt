@@ -237,6 +237,8 @@ data class AbState(
     val uiStyle: String = detectedUiStyle(),
     val enablePoem: Boolean = false,
     val enableBall: Boolean = true,
+    /** v3.6.10：悬浮球长时间无触摸自动隐去（防烧屏），触摸屏幕立即恢复。 */
+    val enableBallAutoHide: Boolean = true,
     val enableLog: Boolean = false,
     /**
      * v3.0.16：无障碍模式的应用内遮盖，默认开。
@@ -408,6 +410,8 @@ private val AbStateSaver = listSaver(
             s.muteMode, s.touchGrace, s.adaptive,
             // v3.6.2：索引 64..67，护眼暖色滤镜（开关 / 强度 / 色调 / 白天关闭）
             s.eyeWarm, s.eyeWarmStrength, s.eyeWarmTone, s.eyeWarmDayOff, s.eyeWarmScope,
+            // v3.6.10：索引 69，悬浮球长时间不操作自动隐藏
+            s.enableBallAutoHide,
         )
     },
     restore = { l: List<Any> ->
@@ -512,6 +516,8 @@ private val AbStateSaver = listSaver(
                 eyeWarmDayOff = Bool(67, false),
                 // v3.6.4：索引 68。0 仅视频 App / 1 全部界面
                 eyeWarmScope = Intv(68, 0).coerceIn(0, 1),
+                // v3.6.10：缺项默认开（防烧屏）
+                enableBallAutoHide = Bool(69, true),
             )
         }
     },
@@ -581,6 +587,7 @@ object AbConf {
             // 这里固定 false，避免老配置里的 enable_poem=1 被读进来再写回去。
             enablePoem = false,
             enableBall = b(map["enable_ball"], true),
+            enableBallAutoHide = b(map["enable_ball_auto_hide"], true),
             enableLog = b(map["enable_log"]),
             // v3.0.16：缺键默认开（免 root 开箱可用）；LSPosed 引擎由服务端拦掉，不铺黑
             enableAppOverlay = b(map["enable_app_overlay"], true),
@@ -693,6 +700,7 @@ object AbConf {
         // 在任意一次保存后即被清零，下游也已无消费者。
         lines["enable_poem"] = if (s.enablePoem) "1" else "0"
         lines["enable_ball"] = if (s.enableBall) "1" else "0"
+        lines["enable_ball_auto_hide"] = if (s.enableBallAutoHide) "1" else "0"
         lines["enable_log"] = if (s.enableLog) "1" else "0"
         // v2.8.6：这两个键保留写盘只为一个目的 —— 每个配置项都有明确落点，审计时
         // 能一眼看出「通道已废弃」而不是「漏写了」。字段本身恒 false（fromMap 强制、
@@ -803,6 +811,7 @@ object AbConf {
         // 实际不会产生 diff；删掉会让「字段→落盘」审计失去依据。
         putB("enable_poem", old.enablePoem, new.enablePoem)
         putB("enable_ball", old.enableBall, new.enableBall)
+        putB("enable_ball_auto_hide", old.enableBallAutoHide, new.enableBallAutoHide)
         putB("enable_log", old.enableLog, new.enableLog)
         putB("enable_app_overlay", old.enableAppOverlay, new.enableAppOverlay)
         putB("enable_a11y_yield_notify", old.enableA11yYieldNotify, new.enableA11yYieldNotify)
@@ -3624,6 +3633,10 @@ private fun GeneralFeaturePage(
     OptionRow("悬浮球 · 引导", "点它全部显示被藏起的按钮；拖到屏幕最下方松手可收起（下次打开自动回来）；长按打开设置",
         checked = state.enableBall, dark = dark,
         onCheckedChange = { on -> onStateChange { s -> s.copy(enableBall = on) } })
+    // v3.6.10：球本身也是固定不动的亮像素，长亮同样烧屏。开启后约 15 秒无触摸自动隐去，碰一下屏幕立刻回来。
+    OptionRow("悬浮球 · 久置自动隐藏", "约 15 秒不碰屏幕就自动隐去悬浮球（防烧屏），触摸屏幕立即恢复显示",
+        checked = state.enableBallAutoHide, dark = dark,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(enableBallAutoHide = on) } })
     // v3.0.16：无障碍模式的应用内遮盖开关。仅 overlay 引擎生效，LSPosed 引擎不铺黑。
     OptionRow("无障碍应用内遮盖", "免 root：周期遮盖抖音/红果/快手/B站固定区域（会短暂出现黑块）",
         checked = state.enableAppOverlay, dark = dark,

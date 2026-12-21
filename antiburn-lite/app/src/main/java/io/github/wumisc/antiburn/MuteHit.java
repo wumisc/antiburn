@@ -203,7 +203,7 @@ final class MuteHit {
             return true;
         }
         // 3) 几何兜底
-        return geometry(v, host, w, h);
+        return geometry(v, kind, host, w, h);
     }
 
     /** id 命中的节点也必须是「小控件」：宽 &lt; 30% 屏宽、高 &lt; 12% 屏高，且真的布局过。 */
@@ -269,7 +269,7 @@ final class MuteHit {
      * TextView 也要排除 —— 右下角那些「关注 / 展开」文字本身就近正方，收进来会误藏。
      * v3.4.24 的原实现就是 {@code !(ViewGroup) && !(TextView)}，这里原样保留。
      */
-    private static boolean geometry(View v, Host host, int w, int h) {
+    private static boolean geometry(View v, VideoApps.Kind kind, Host host, int w, int h) {
         if (v instanceof ViewGroup || v instanceof TextView) {
             return false;
         }
@@ -278,7 +278,18 @@ final class MuteHit {
         if (vw < w * 0.05f || vw > w * 0.14f) {
             return false;
         }
-        if (vh < h * 0.05f || vh > h * 0.14f) {
+        // v3.6.10：红果漫剧/短剧播放页的静音键在左下角（「弹」旁边），且直径约 4.9% 屏高，
+        // 刚好低于旧版 5% 下限——真机截图 1280x2772 实测 115x135。红果单独放宽高度下限。
+        boolean dramaBottomLeft = false;
+        if (kind == VideoApps.Kind.DRAMA) {
+            int[] dl = host.loc(v);
+            if (dl != null) {
+                float dx = dl[0] + vw / 2f;
+                float dy = dl[1] + vh / 2f;
+                dramaBottomLeft = dx < w * 0.30f && dy > h * 0.55f && dy < h * 0.85f;
+            }
+        }
+        if (vh < h * (dramaBottomLeft ? 0.03f : 0.05f) || vh > h * 0.14f) {
             return false;
         }
         // 近正方：排除进度条、胶囊、细条
@@ -297,7 +308,7 @@ final class MuteHit {
         // 右下（竖屏主位置）与右上（横屏 / B站全屏）两条带；右缘中部是头像与互动列，不碰。
         boolean bottomRight = cx > w * 0.72f && cy > h * 0.60f;
         boolean topRight = cx > w * 0.72f && cy < h * 0.18f;
-        return bottomRight || topRight;
+        return bottomRight || topRight || dramaBottomLeft;
     }
 
     /** 视图是否真的在屏幕里（排除被滚出屏幕的复用节点）。 */

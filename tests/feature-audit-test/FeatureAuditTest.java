@@ -2063,8 +2063,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 208
-                    && "3.6.9".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 209
+                    && "3.6.10".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2141,8 +2141,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 208
-                    && "3.6.9".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 209
+                    && "3.6.10".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2180,8 +2180,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 208
-                    && "3.6.9".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 209
+                    && "3.6.10".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2223,8 +2223,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 208
-                    && "3.6.9".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 209
+                    && "3.6.10".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2300,8 +2300,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 208
-                    && "3.6.9".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 209
+                    && "3.6.10".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2345,8 +2345,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 208
-                    && "3.6.9".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 209
+                    && "3.6.10".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2614,7 +2614,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 208 && "3.6.9".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 209 && "3.6.10".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3525,7 +3525,9 @@ public class FeatureAuditTest {
                     // ① hasLiveInputBar 排除评论输入框（isCommentInputBox），不再误判直播整页暂停；
                     // ② collectBottomChrome 不再因视频画面剪枝，合集条/评论输入条进 bottomList；
                     // ③ scoreTop 增横向屏内交集校验，不再选中横向预加载页的屏外顶栏。归一化基线重锁。
-                    check("8589baaa9d2657a1199349fb6dfa00dd6e9861ba0b3317bf92c68c79d45e49de".equals(dyNormHash)
+                    // v3.6.10 授权改动：抖音静音按钮（applyMute 四家统一调用）+ 红果漫剧作者/免责锚点
+                    // + B站 StoryVideo 底部叠层补遮 + 悬浮球久置自动隐藏。归一化基线重锁。
+                    check("34af07f8d7b700444e136ede1f0c5a0b44ec06eeeeb20d42fff0d2d9866415d6".equals(dyNormHash)
                             && count(dyNorm, Pattern.quote("key.equals(lastHookSig)")) == 1
                             && count(dyNorm, Pattern.quote("lastHookSig = key;")) == 1
                             && fetchLines == 11
@@ -3718,13 +3720,13 @@ public class FeatureAuditTest {
                     // v3.4.27 授权改动：状态栏常隐相位短路（lastAlwaysHide + alwaysHide 三行），基线重锁
                     // v3.5.9 授权改动：Config 新增 eye_dark_follow（深色跟随开关）+ 解析分支，基线重锁
                     {"Controller.java", "570a802f1ccdf457b83576e432788ca6a0c55ee1eae4d50b132d0ed6c6ad6df1"},
-                    {"Config.java", "b19d7d34866336eb67f8907ca4acda78b2712f770229f550ef2512a196615236"},
+                    {"Config.java", "2843b8994e167b2ac5fe56e078ba1334acd57c0383c1cc3044a899f2dd8da6ff"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
                     // v3.2.16 授权改动：appendHookLine/appendDirectText + clearLogs 直删优先，基线重锁
                     // v3.2.17 审计修正：appendDirectText 直写失败补 su 追加（10s 节流），基线重锁
-                    {"ConfStore.java", "11da56744851bd7469ff28e28dbc661b7be0c1440b6b28daec77f0662365a96c"},
+                    {"ConfStore.java", "5df643a8754b48e20d1ec92fb671b5643ba303898bbb1d03f066a08b179f7adb"},
                     {"ThhLiveGate.java", "09903e9bb86f1f9f044c04a869df71a9c6e31ea8d8e4746aa7381c0e81226c5f"},
                     // v3.0.16 授权改动：应用内遮盖通道重开（仅 overlay 引擎）
                     // v3.2.16 授权改动：无障碍探针 NDUMP（免 root 采集红点/右侧列/底栏节点），基线重锁
@@ -3888,13 +3890,13 @@ public class FeatureAuditTest {
 
             // G8 · 越界哈希零改（G8a 冻结 8 文件）+ 授权/无障碍文件基线（实测值，待主理人复核锁定）
             String[][] p1Frozen = {
-                    {"Config.java",      "b19d7d34866336eb67f8907ca4acda78b2712f770229f550ef2512a196615236"},
+                    {"Config.java",      "2843b8994e167b2ac5fe56e078ba1334acd57c0383c1cc3044a899f2dd8da6ff"},
                     // v3.0.16 授权改动：enable_app_overlay 默认 1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
                     // v3.2.16 授权改动：appendHookLine/appendDirectText + clearLogs 直删优先，基线重锁
                     // v3.2.17 审计修正：appendDirectText 直写失败补 su 追加（10s 节流），基线重锁
-                    {"ConfStore.java",   "11da56744851bd7469ff28e28dbc661b7be0c1440b6b28daec77f0662365a96c"},
+                    {"ConfStore.java",   "5df643a8754b48e20d1ec92fb671b5643ba303898bbb1d03f066a08b179f7adb"},
                     {"ThhLiveGate.java", "09903e9bb86f1f9f044c04a869df71a9c6e31ea8d8e4746aa7381c0e81226c5f"},
                     {"VideoApps.java",   "a2d2e5d5d3ccd65e6dc2960a2e80d7237ede53230161fdf790f6812327dddea4"},
                     {"VideoAppProbe.java","339431f7762ed59befe066a22da5a0049ada5c8c88c3452a7c277687967de0b1"},
@@ -4001,8 +4003,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 208
-                    && "3.6.9".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 209
+                    && "3.6.10".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6255,6 +6257,51 @@ public class FeatureAuditTest {
             check(hook131.contains("!hasTab && (hasLiveInput || videoLivePage)")
                             && countLiteral(hook131, "hasLiveInputBar(root, 0)") == 1,
                     "T-131-A7 暂停判定仍只走 hasLiveInputBar（未旁路、未新增第二判据）", "");
+        }
+
+        // ---------- T-132 v3.6.10 抖音静音/红果漫剧/B站Story叠层 + 悬浮球久置隐藏 ----------
+        System.out.println();
+        System.out.println("== T-132 v3.6.10 抖音静音/红果漫剧/B站Story叠层 + 悬浮球久置隐藏 ==");
+        {
+            String hook132 = stripComments(read(dir.resolve("DouyinHook.java")));
+            String mute132 = stripComments(read(dir.resolve("MuteHit.java")));
+            String cfg132 = stripComments(read(dir.resolve("Config.java")));
+            String ui132 = stripComments(read(dir.resolve("MainActivity.kt")));
+            String cs132 = stripComments(read(dir.resolve("ConfStore.java")));
+            check(countLiteral(hook132, "applyMute(lastRoot, videoKind())") == 1
+                            && !hook132.contains("if (isVideoApp || isDrama) {\n            applyMute"),
+                    "T-132-A1 静音轮四家统一调用（抖音不再被 isVideoApp||isDrama 筛掉）", "");
+            check(mute132.contains("VideoApps.Kind.DRAMA") && mute132.contains("dramaBottomLeft")
+                            && mute132.contains("0.03f"),
+                    "T-132-A2 红果静音键支持左下带 + 放宽高度下限", "");
+            check(hook132.contains("疑似AI生成") && hook132.contains("isDramaAuthorLine")
+                            && hook132.contains("dramaAuthorGeoOk"),
+                    "T-132-A3 红果漫剧免责声明与 @作者 锚点", "");
+            check(hook132.contains("StoryInfoModule") && hook132.contains("StoryVerticalDanmakuSendWidget")
+                            && hook132.contains("story_ctrl_danmaku_send")
+                            && hook132.contains("applyBiliStoryChrome(lastRoot, hideBottom);")
+                            && hook132.contains("BILI-STORY"),
+                    "T-132-A4 B站 StoryVideo 底部叠层按语义锚点补遮（受底部操作栏开关）", "");
+            check(cfg132.contains("enableBallAutoHide") && cfg132.contains("case \"enable_ball_auto_hide\":"),
+                    "T-132-A5 conf 键 enable_ball_auto_hide 落地", "");
+            check(hook132.contains("BALL_IDLE_HIDE_MS = 15000L")
+                            && hook132.contains("private static void updateBallIdle()")
+                            && hook132.contains("private static void revealBallOnTouch()")
+                            && hook132.contains("updateBallIdle();")
+                            && hook132.contains("revealBallOnTouch();"),
+                    "T-132-A6 悬浮球 15s 无触摸 alpha=0，触摸即恢复", "");
+            String idleBody = slice(hook132, "private static void updateBallIdle()", "private static final String BALL_INTRO_PREFS");
+            check(idleBody.contains("Config.enableBallAutoHide") && idleBody.contains("setAlpha(0f)")
+                            && idleBody.contains("ballIdleHidden = true"),
+                    "T-132-A7 久置隐藏读开关且只管球本身透明度", "");
+            check(ui132.contains("val enableBallAutoHide: Boolean = true")
+                            && ui132.contains("悬浮球 · 久置自动隐藏")
+                            && ui132.contains("enableBallAutoHide = Bool(69, true)")
+                            && ui132.contains("lines[\"enable_ball_auto_hide\"]")
+                            && ui132.contains("putB(\"enable_ball_auto_hide\""),
+                    "T-132-A8 通用 › 悬浮球新增「久置自动隐藏」开关并接入 Saver/写盘/差分", "");
+            check(cs132.contains("enable_ball_auto_hide=1"),
+                    "T-132-A9 默认配置含 enable_ball_auto_hide=1", "");
         }
 
         // ---------- T-126 v3.6.2 护眼暖色滤镜（真·偏色层）----------

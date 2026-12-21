@@ -189,6 +189,8 @@ public final class DouyinHook {
     private static final String[] KS_FEED_KEYS = {"含AI生成内容", "内容由AI生成"};
     private static final String[] DRAMA_KEYS = {"弹幕", "静音", "全屏观看", "系列剧", "已上线",
             "人在追", "权力斗争", "打脸反派", "作者声明", "内容由AI生成", "观看完整漫剧",
+            // v3.6.10：红果漫剧播放页底部免责声明实际文案是「疑似AI生成」，旧清单只认「内容由AI生成」
+            "疑似AI生成",
             // v3.4.24：真机新版底条文案是「观看完整短剧 · 全 85 集」，旧清单只认漫剧，导致整条收不到
             "观看完整短剧", "观看完整剧"};
     /** 红果底部导航三锚 AND（宪法 §3 唯一例外，已在 changes/ 留批准记录）。 */
@@ -431,6 +433,63 @@ public final class DouyinHook {
     private static volatile int ballTop = -1;
     /** v3.0.14：拖到屏幕最下方松手后「收起」，球隐藏；下次打开/进入新页面时自动恢复。 */
     private static volatile boolean ballDocked = false;
+    /**
+     * v3.6.10：悬浮球久置自动隐藏。球本身也是常亮固定像素，长亮同样烧屏。
+     * 超过 {@link #BALL_IDLE_HIDE_MS} 无触摸 → alpha=0；下一次触摸屏幕立刻恢复。
+     */
+    private static volatile long ballLastTouchAt = 0L;
+    private static volatile boolean ballIdleHidden = false;
+    private static final long BALL_IDLE_HIDE_MS = 15000L;
+
+    /** v3.6.10：触摸屏幕时把久置隐藏的悬浮球点亮。由 onUserTouch 调用。 */
+    private static void revealBallOnTouch() {
+        ballLastTouchAt = SystemClock.elapsedRealtime();
+        if (ballIdleHidden && ballView != null) {
+            ballIdleHidden = false;
+            try {
+                ballView.setAlpha(0.94f);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /** v3.6.10：tick 每秒调用 —— 久置隐藏 / 开关联动显示。 */
+    private static void updateBallIdle() {
+        View b = ballView;
+        if (b == null) {
+            return;
+        }
+        boolean on = Config.enableBall && Config.enableBallAutoHide && !ballDocked;
+        if (!on) {
+            if (ballIdleHidden) {
+                ballIdleHidden = false;
+                try {
+                    b.setAlpha(0.94f);
+                } catch (Throwable ignored) {
+                }
+            }
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (ballLastTouchAt == 0L) {
+            ballLastTouchAt = now;
+        }
+        boolean idle = now - ballLastTouchAt >= BALL_IDLE_HIDE_MS;
+        if (idle && !ballIdleHidden) {
+            ballIdleHidden = true;
+            try {
+                b.setAlpha(0f);
+            } catch (Throwable ignored) {
+            }
+            XposedInit.diagForce("BALL idle-hide pkg=" + selfPkg);
+        } else if (!idle && ballIdleHidden) {
+            ballIdleHidden = false;
+            try {
+                b.setAlpha(0.94f);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
     /**
      * v3.4.25：球的引导气泡。
      *
@@ -2602,6 +2661,8 @@ public final class DouyinHook {
         } else if (ballView != null) {
             removeBall();
         }
+        // v3.6.10：悬浮球久置自动隐藏（防烧屏），触摸屏幕由 onUserTouch 立即恢复
+        updateBallIdle();
 
         // 清理失效视图（页面切换/重建），布局监听会重扫
         Iterator<View> it = rightList.iterator();
@@ -3003,9 +3064,11 @@ public final class DouyinHook {
         }
         // v3.6.0：静音喇叭与任何区域开关都无关，单独一轮 —— 上一版把它塞在「顶部栏」和
         // 「右侧互动列」分支里，用户关掉那两项，静音键就跟着不藏（真机反馈的原始现象）。
-        if (isVideoApp || isDrama) {
-            applyMute(lastRoot, videoKind());
-        }
+        // v3.6.10：四家一律调用 —— 3.6.0 起这里只写了 isVideoApp || isDrama，
+        // 抖音（非 isVideoApp 也非 isDrama）被整个漏掉，applyMute 永远不跑，
+        // 真机反馈「抖音静音按钮还是存在」的根因就在这一行。applyMute 内部自己
+        // 按 audioKind 判静音开关 / 呈现方式 / 空指针，调用方不需要再筛。
+        applyMute(lastRoot, videoKind());
         boolean dSwipe = isDrama && Config.enableDramaSwipe;
         // 开关关的区域立即恢复（不等到显示窗口），避免"明明关了导航栏还是消失"
         if (dLike) {
@@ -3079,6 +3142,12 @@ public final class DouyinHook {
             for (View v : bottomList) {
                 showDeep(v);
             }
+        }
+        // v3.6.10：B站竖屏 StoryVideoActivity 的底部信息叠层（充电/UP主+关注/标题/播放量/
+        // 声明/搜索条/发弹幕条）压在播放器上，整块高度远超底部横条 14% 上限且含输入框，
+        // 通用收集器收不到 —— 按 B站语义类名锚点单独补一条，走「底部操作栏」开关 + 幽灵隐藏。
+        if (isBilibili) {
+            applyBiliStoryChrome(lastRoot, hideBottom);
         }
         // v2.8.4：v2.7 曾让「直播间隐藏」也来否决这里；现在直播三区一律还原位置，
         // 右上角只由「右上角」开关决定，语义单一不打架。
@@ -4553,6 +4622,9 @@ public final class DouyinHook {
     private static final List<View> ksLabelActionList = new ArrayList<>();
     /** 红果上方推荐栏。 */
     private static final List<View> dramaRecoList = new ArrayList<>();
+    /** v3.6.10：B站 StoryVideoActivity 底部信息叠层（幽灵隐藏，可点）。 */
+    private static final List<View> biliStoryList = new ArrayList<>();
+    private static int lastBiliStoryN = -1;
     /** 三条新规则的日志去抖：只有数量变化才写一行，避免每秒刷屏。 */
     private static int lastProfileBottomN = -1;
     private static int lastKsLabelN = -1;
@@ -4793,6 +4865,8 @@ public final class DouyinHook {
      */
     static void onUserTouch() {
         try {
+            // v3.6.10：触摸屏幕立即点亮久置隐藏的悬浮球。
+            revealBallOnTouch();
             // v3.6.5：先重锚，再拉亮。
             //
             // 顺序不能反：showAll 之后 tick 立刻会按相位重新判一次，若相位还在
@@ -5254,6 +5328,114 @@ public final class DouyinHook {
      * 也不含视频画面。判据：y 在 4%~22% 屏高、高 &lt; 10% 屏高、宽 ≥ 55% 屏宽、
      * 至少 3 个短文本叶子，且其中至少一个命中推荐词。四个条件缺一不藏。</p>
      */
+    /**
+     * v3.6.10：B站竖屏 StoryVideoActivity 底部信息叠层补遮。
+     *
+     * <p>该页底部是一整块压在播放画面上的信息叠层（充电条 / UP主+关注 / 标题 / 播放量 /
+     * 虚构声明 / 搜索条 / 发弹幕输入条），高度约 20%~33% 屏高、且含 EditText，通用
+     * bottom 收集器（collectBottomNode 剪动态 UI、collectBottomChrome 限高 14%）
+     * 两条都收不到，真机表现是「右侧藏干净了，底部信息一条不少」。</p>
+     *
+     * <p>B站这套 Story* 控件类名是语义化的（反编译/真机日志实证：StoryInfoModule、
+     * StoryTitleWidget、StoryVerticalDanmakuSendWidget id=story_ctrl_danmaku_send）。
+     * 从锚点向上爬到「贴底、通栏、无视频画面、高 ≤ 42% 屏高」的最外层容器，整块幽灵隐藏
+     * （alpha=0，点「关注 / 发弹幕 / 搜索」照样有效，只是不发光）。</p>
+     */
+    private static void applyBiliStoryChrome(View root, boolean on) {
+        if (!on || forceShow || root == null || !root.isAttachedToWindow()) {
+            for (View v : biliStoryList) {
+                showDeep(v);
+            }
+            biliStoryList.clear();
+            return;
+        }
+        int w = screenW(root);
+        int h = screenH(root);
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        List<View> next = new ArrayList<>();
+        collectBiliStoryChrome(root, next, 0, w, h);
+        for (View v : biliStoryList) {
+            if (!next.contains(v)) {
+                showDeep(v);
+            }
+        }
+        biliStoryList.clear();
+        biliStoryList.addAll(next);
+        for (View v : biliStoryList) {
+            hideGhost(v);
+        }
+        if (biliStoryList.size() != lastBiliStoryN) {
+            lastBiliStoryN = biliStoryList.size();
+            XposedInit.diagForce("BILI-STORY x" + biliStoryList.size()
+                    + (biliStoryList.isEmpty() ? " miss" : " ghost"));
+        }
+    }
+
+    private static void collectBiliStoryChrome(View v, List<View> out, int depth, int w, int h) {
+        if (v == null || depth > MAX_DEPTH || out.size() >= 4 || v.getVisibility() == View.GONE) {
+            return;
+        }
+        if (isOwnOverlay(v)) {
+            return;
+        }
+        if (isBiliStoryAnchor(v)) {
+            View c = biliStoryEscalate(v, w, h);
+            if (c != null && !out.contains(c)) {
+                out.add(c);
+            }
+            return;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                collectBiliStoryChrome(g.getChildAt(i), out, depth + 1, w, h);
+            }
+        }
+    }
+
+    /** B站 Story 叠层的语义类名 / id 锚点（只认实证过的，不猜）。 */
+    private static boolean isBiliStoryAnchor(View v) {
+        if (v == null) {
+            return false;
+        }
+        String cls = v.getClass().getSimpleName();
+        if ("StoryInfoModule".equals(cls) || "StoryTitleWidget".equals(cls)
+                || "StoryUpNameWidget".equals(cls)
+                || "StoryVerticalDanmakuSendWidget".equals(cls)) {
+            return true;
+        }
+        String id = resName(v);
+        return "story_ctrl_danmaku_send".equals(id)
+                || "story_ctrl_danmaku_switch".equals(id)
+                || "story_ctrl_mute".equals(id);
+    }
+
+    /** 从锚点向上找「贴底 + 通栏 + 无视频画面 + 高 ≤ 42% 屏高」的最外层容器。 */
+    private static View biliStoryEscalate(View anchor, int w, int h) {
+        View best = anchor;
+        ViewParent p = anchor.getParent();
+        for (int up = 0; up < 6 && p instanceof View; up++) {
+            View c = (View) p;
+            if (!(c instanceof ViewGroup)) {
+                break;
+            }
+            if (c.getWidth() <= 0 || c.getHeight() <= 0
+                    || c.getWidth() < w * 0.5f || c.getHeight() > h * 0.42f
+                    || containsVideoSurface(c, 0)) {
+                break;
+            }
+            int[] l = loc(c);
+            if (l == null || l[1] + c.getHeight() < h * 0.72f) {
+                break;
+            }
+            best = c;
+            p = c.getParent();
+        }
+        return best;
+    }
+
     private static void hideDramaRecoBar(View root) {
         dramaRecoList.clear();
         if (root == null || !root.isAttachedToWindow() || forceShow) {
@@ -5647,6 +5829,9 @@ public final class DouyinHook {
             // 若在随后插入，球会被盖住；这里先摆正一次，后续由 tick 的保活继续纠正。
             ball.bringToFront();
             ballView = ball;
+            // v3.6.10：新建的球从此刻开始计「久置」；是否立刻隐去交给 updateBallIdle 下一轮判定
+            ballIdleHidden = false;
+            ballLastTouchAt = SystemClock.elapsedRealtime();
             // v3.4.27：总共提示 2 次，之后不再打扰。次数落在宿主 sp 里，跨进程累计。
             if (ballIntroShown < BALL_INTRO_MAX) {
                 int seen = ballIntroCount(ball.getContext());
@@ -7007,6 +7192,25 @@ public final class DouyinHook {
     private static final java.util.regex.Pattern DRAMA_EPISODE_TITLE =
             java.util.regex.Pattern.compile("^第[0-9一二三四五六七八九十百]{1,4}集");
 
+    /** v3.6.10：红果漫剧播放页「@作者」行。 */
+    private static boolean isDramaAuthorLine(CharSequence cs) {
+        String s2 = normText(cs);
+        return s2.length() >= 2 && s2.length() <= 16 && s2.startsWith("@");
+    }
+
+    private static boolean dramaAuthorGeoOk(View v) {
+        int w = screenW(v);
+        int h = screenH(v);
+        if (w <= 0 || h <= 0) {
+            return false;
+        }
+        int[] l = loc(v);
+        if (l == null || l[1] < h * 0.55f || l[1] > h * 0.90f) {
+            return false;
+        }
+        return v.getWidth() > 0 && v.getWidth() < w * 0.85f;
+    }
+
     private static boolean isDramaEpisodeBar(ViewGroup g) {
         if (g == null) {
             return false;
@@ -7444,7 +7648,10 @@ public final class DouyinHook {
             // v3.4.24：新版剧集信息以「第 12 集 | 标题」开头，旧清单没有这个锚，
             // 整块信息区（标题 / 标签 / 展开）一直没进候选 —— 用户说的「信息区失效」就是它。
             boolean titleHit = isDramaEpisodeTitle(t) && dramaTitleGeoOk(v);
-            if ((targetTextHit(v, DRAMA_KEYS) && !isCountLike(t)) || titleHit) {
+            // v3.6.10：红果漫剧播放页左下角「@作者名」（@提莫漫剧）也是常亮静态文本，补一条锚点：
+            // @ 开头、整串 ≤16 字、落在屏幕中下部且不满把宽（排除顶部标题栏与长文案）。
+            boolean authorHit = isDramaAuthorLine(t) && dramaAuthorGeoOk(v);
+            if ((targetTextHit(v, DRAMA_KEYS) && !isCountLike(t)) || titleHit || authorHit) {
                 // v3.0.11 P0b：用户主页/作品列表上下文跳过（红果剧集页通常返回 false）
                 if (isProfileListContext(v)) {
                     return;

@@ -109,6 +109,11 @@ public final class Config {
     public static volatile boolean enablePoem = false;
     /** v3.4.25：默认开启——球是「用户发现隐藏区域」的唯一入口，默认关等于没人知道。 */
     public static volatile boolean enableBall = true;
+    /**
+     * v3.6.10：悬浮球长时间无触摸自动隐去（alpha=0）防烧屏，手指一碰屏幕立即恢复显示。
+     * 缺键默认开：球本身也是固定不动的亮像素，常亮同样会烧屏。
+     */
+    public static volatile boolean enableBallAutoHide = true;
     public static volatile String customPoems = "";
     public static volatile boolean enableIcon = false;
     /**
@@ -918,6 +923,7 @@ public final class Config {
         int mm = muteMode, tg = touchGrace;
         boolean adp = adaptive;
         boolean live = enableLive, poem = enablePoem, ball = enableBall;
+        boolean ballAh = enableBallAutoHide;
         boolean ic = enableIcon, lg = enableLog;
         boolean ao = enableAppOverlay;
         boolean so = enableSysOverlay;
@@ -1039,6 +1045,7 @@ public final class Config {
                 case "enable_live": live = "1".equals(v); break;
                 case "enable_poem": poem = "1".equals(v); break;
                 case "enable_ball": ball = "1".equals(v); break;
+                case "enable_ball_auto_hide": ballAh = "1".equals(v); break;
                 case "enable_icon": ic = "1".equals(v); break;
                 case "enable_status_bar": sb = "1".equals(v); break;
                 case "status_bar_always": sba = "1".equals(v); break;
@@ -1164,6 +1171,7 @@ public final class Config {
         enableLive = live;
         enablePoem = poem;
         enableBall = ball;
+        enableBallAutoHide = ballAh;
         enableIcon = ic;
         enableStatusBar = sb;
         statusBarAlwaysHide = sba;
