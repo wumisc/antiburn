@@ -14,19 +14,20 @@ import java.util.List;
  *
  * <p><b>为什么单独一个类</b>：抖音那条几何判据是 v3.4.24 真机试出来的，快手的
  * {@code cancel_mute_button} 是 NDUMP 实测 id，两者原本各写一份、还各自绑在不同的
- * 母开关上（抖音挂在顶部栏分支里，快手挂在右侧列分支里）—— 关掉顶部栏，抖音的静音键
- * 就跟着不藏了，这是上一版的真实缺陷。合并成一处之后，判据只有一套，四个 App 只在
- * 「哪个开关、哪些 id」上不同。</p>
+ * 母开关上 —— 关掉顶部栏，抖音的静音键就跟着不藏了。合并成一处之后，判据只有一套，
+ * 四个 App 只在「哪个开关、哪些 id」上不同。</p>
  *
- * <p><b>三级判据</b>：id 白名单 → 子树文案 → 几何兜底。id 只有真机实证过的才写进来；
- * 拿不到 id 的（抖音全系、B站部分版本）一律走几何。几何只认叶子视图：
- * 近正方（宽高差 ≤ 3.5% 屏宽）、5%~14% 屏宽、落在右下或右上两条带里、
- * 自身不含视频画面。最多收 2 枚（横屏可能左右各一）。</p>
+ * <p><b>v3.6.12 全面加固</b>：旧版按 DFS 顺序「先到先得」，收满 2 个就停 —— 只要
+ * 右侧互动列、幽灵窗里任何一个近方图标先被扫到，真正的静音键就会因为名额耗尽而漏掉
+ * （日志 MUTE x2 hid 但白圆静音键还在，即此）。现在改成<b>候选池 + 置信度排序</b>：
+ * 先把全树所有可能命中的节点收进池子、逐项打分，再取分数最高的 1~2 枚。等级：
+ * 实证 id &gt; 无障碍描述 &gt; 整段文案 &gt; 几何带；同等条件下 clickable / 含图标
+ * 的按钮优先。同时新增 contentDescription 语义锚点（很多版本只给喇叭挂「关闭静音」
+ * 之类的无障碍文案，没有 id 也未必落在老的几何带里）。</p>
  *
- * <p><b>三种呈现</b>：GHOST 常藏（alpha=0，点得到）；SHOW 常显（完全不动）；
- * AUTO 按静音状态 —— 已静音就显（这时用户要的是「取消静音」），没静音就藏
- * （这时的喇叭只是个常亮的小图标）。AUTO 读不到音频状态时退回「显」，
- * 宁可多一个亮点，也不让用户点不到取消静音。</p>
+ * <p><b>几何带收紧</b>：右下带下限从 60% 屏高抬到 76% 屏高 —— 右侧互动列的心形 /
+ * 评论 / 收藏集中 60%~75%，旧下限把它们全划进静音候选；真正的静音键在 80% 以下
+ * （抖音 0.886h、红果 0.709h 走独立的左下带）。</p>
  *
  * <p><b>安全边界</b>：本类不做任何 View 写入，只负责「找出哪些 View」和「该藏还是该显」。
  * 真正的 write 仍走 {@code DouyinHook.hideGhost / showDeep}，语义与回滚快照单一真源。</p>
@@ -57,6 +58,16 @@ final class MuteHit {
      * 且要求整段文本 equals 而不是 contains —— 「静音」两字在设置页到处都是，contains 必误伤。
      */
     private static final String[] TEXTS = {"取消静音", "静音", "已静音", "mute", "unmute"};
+
+    /**
+     * v3.6.12：无障碍描述判据（contentDescription）。只做「整段归一化后等于或以这些词开头」，
+     * 不拿 contains 去扫整段长描述，避免「静音播放提示」之类的说明文字误入。
+     */
+    private static final String[] DESCS = {
+            "取消静音", "关闭静音", "开启静音", "打开静音", "静音", "已静音",
+            "开启声音", "打开声音", "关闭声音", "声音已关闭", "声音已开启",
+            "mute", "unmute", "soundoff", "soundon", "volumeoff", "volumeon"
+    };
 
     /** 宿主提供的几何基元。判据只写一份，屏幕尺寸/自身遮罩/视频面判定复用 DouyinHook。 */
     interface Host {
@@ -140,6 +151,17 @@ final class MuteHit {
         }
     }
 
+    /** 候选：view + 置信度分数（越大越可信）。 */
+    private static final class Cand {
+        final View view;
+        final int score;
+
+        Cand(View view, int score) {
+            this.view = view;
+            this.score = score;
+        }
+    }
+
     /** 收集本轮命中的静音键。只读，不改任何属性。 */
     static List<View> collect(View root, VideoApps.Kind kind, Host host) {
         List<View> out = new ArrayList<>(MAX_HITS);
@@ -157,24 +179,69 @@ final class MuteHit {
         if (w <= 0 || h <= 0) {
             return out;
         }
-        walk(root, 0, kind, host, out, w, h);
+        List<Cand> pool = new ArrayList<>(8);
+        walk(root, 0, kind, host, pool, w, h);
+        // 置信度降序（插入排序，池子很小）
+        for (int i = 1; i < pool.size(); i++) {
+            Cand cur = pool.get(i);
+            int j = i - 1;
+            while (j >= 0 && pool.get(j).score < cur.score) {
+                pool.set(j + 1, pool.get(j));
+                j--;
+            }
+            pool.set(j + 1, cur);
+        }
+        for (Cand c : pool) {
+            if (out.size() >= MAX_HITS) {
+                break;
+            }
+            boolean overlap = false;
+            for (View p : out) {
+                if (isAncestorOrSelf(p, c.view) || isAncestorOrSelf(c.view, p)) {
+                    overlap = true;
+                    break;
+                }
+            }
+            if (!overlap) {
+                out.add(c.view);
+            }
+        }
         return out;
     }
 
+    private static boolean isAncestorOrSelf(View a, View b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a == b) {
+            return true;
+        }
+        View cur = b;
+        for (int i = 0; i < 40 && cur != null; i++) {
+            if (cur == a) {
+                return true;
+            }
+            if (!(cur.getParent() instanceof View)) {
+                break;
+            }
+            cur = (View) cur.getParent();
+        }
+        return false;
+    }
+
     private static void walk(View v, int depth, VideoApps.Kind kind, Host host,
-                             List<View> out, int w, int h) {
-        if (v == null || depth > MAX_DEPTH || out.size() >= MAX_HITS) {
+                             List<Cand> pool, int w, int h) {
+        if (v == null || depth > MAX_DEPTH || pool.size() >= 24) {
             return;
         }
         try {
             // v3.6.11：isShown() 同时覆盖「父容器被上一轮 hideSafe 压成 INVISIBLE」的情况。
-            // 旧版只判自身 GONE，右侧互动列里的心形/评论图标（同为近方小叶子）会抢在
-            // 真正的静音键之前占满 MAX_HITS=2 —— 日志 MUTE x2 hid 但静音键纹丝不动即此。
             if (host.isOwnOverlay(v) || !v.isShown()) {
                 return;
             }
-            if (hit(v, kind, host, w, h)) {
-                out.add(v);
+            int sc = score(v, kind, host, w, h);
+            if (sc > 0) {
+                pool.add(new Cand(v, sc));
                 // 命中即止：命中父容器后再往里走会把「子节点 + 父容器」各藏一次，
                 // 恢复时容易出现只回来一半的残影。
                 return;
@@ -182,7 +249,7 @@ final class MuteHit {
             if (v instanceof ViewGroup) {
                 ViewGroup g = (ViewGroup) v;
                 for (int i = 0; i < g.getChildCount(); i++) {
-                    walk(g.getChildAt(i), depth + 1, kind, host, out, w, h);
+                    walk(g.getChildAt(i), depth + 1, kind, host, pool, w, h);
                 }
             }
         } catch (Throwable ignored) {
@@ -190,23 +257,88 @@ final class MuteHit {
         }
     }
 
-    private static boolean hit(View v, VideoApps.Kind kind, Host host, int w, int h) {
-        // 1) id 白名单。加了尺寸门槛，与 v3.4.19 的原实现一致：
-        // 同名 id 在别的页面可能是整条容器，收进来会一次藏掉半屏。
+    /** @return &gt;0 = 候选及置信度；0 = 不是候选。 */
+    private static int score(View v, VideoApps.Kind kind, Host host, int w, int h) {
+        int bonus = 0;
+        try {
+            if (v.isClickable()) {
+                bonus += 60;
+            }
+            if (hasImage(v, 0)) {
+                bonus += 40;
+            }
+            if (!(v instanceof ViewGroup)) {
+                bonus += 20;
+            }
+        } catch (Throwable ignored) {
+        }
+        // 1) id 白名单（实证过）—— 最高置信。加尺寸门槛，防止同名 id 是整条容器。
         String id = idOf(v);
         if (id != null) {
             for (String want : idsFor(kind)) {
                 if (want.equals(id) && smallEnough(v, w, h)) {
+                    return 1000 + bonus;
+                }
+            }
+        }
+        // 2) 无障碍描述（contentDescription）—— 只看小按钮 + 近方 + 屏内。
+        if (descMatch(v) && smallEnough(v, w, h) && nearSquare(v, w) && onScreen(v, host)) {
+            return 800 + bonus;
+        }
+        // 3) 小按钮上的整段文案 —— 同样要求小尺寸近方 + 屏内，不再「屏幕上任何地方
+        //    出现『静音』二字就收」（设置页 / 评论里的文字会误入）。
+        if (textOnly(v) && smallEnough(v, w, h) && nearSquare(v, w) && onScreen(v, host)) {
+            return 700 + bonus;
+        }
+        // 4) 几何兜底（小尺寸近方 + 落在静音键专属带里）。
+        int g = geometry(v, kind, host, w, h);
+        return g > 0 ? g + bonus : 0;
+    }
+
+    private static boolean hasImage(View v, int depth) {
+        if (v == null || depth > 4) {
+            return false;
+        }
+        if (v instanceof android.widget.ImageView) {
+            return true;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (hasImage(g.getChildAt(i), depth + 1)) {
                     return true;
                 }
             }
         }
-        // 2) 小按钮上的整段文案
-        if (v instanceof ViewGroup && textOnly(v, host)) {
-            return true;
+        return false;
+    }
+
+    private static boolean nearSquare(View v, int w) {
+        int vw = v.getWidth();
+        int vh = v.getHeight();
+        return vw > 0 && vh > 0 && Math.abs(vw - vh) <= w * 0.05f;
+    }
+
+    private static boolean descMatch(View v) {
+        try {
+            CharSequence cs = v.getContentDescription();
+            if (cs == null) {
+                return false;
+            }
+            String s = cs.toString().trim().toLowerCase(java.util.Locale.ROOT)
+                    .replace(" ", "").replace("，", "").replace(",", "")
+                    .replace("。", "").replace("：", "").replace(":", "");
+            if (s.isEmpty() || s.length() > 12) {
+                return false;
+            }
+            for (String d : DESCS) {
+                if (s.equals(d) || s.startsWith(d)) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
         }
-        // 3) 几何兜底
-        return geometry(v, kind, host, w, h);
+        return false;
     }
 
     /** id 命中的节点也必须是「小控件」：宽 &lt; 30% 屏宽、高 &lt; 12% 屏高，且真的布局过。 */
@@ -222,7 +354,7 @@ final class MuteHit {
      * <p>加「文本数 ≤ 2、单条 ≤ 6 字」两道限制，是为了把「设置页里写着静音的一大块卡片」
      * 挡在外面 —— 那种东西一旦被藏，用户连怎么开回来都找不到。</p>
      */
-    private static boolean textOnly(View v, Host host) {
+    private static boolean textOnly(View v) {
         List<String> texts = new ArrayList<>(3);
         collectText(v, texts, 0);
         if (texts.isEmpty() || texts.size() > 2) {
@@ -241,8 +373,7 @@ final class MuteHit {
         }
         for (String want : TEXTS) {
             if (all.equalsIgnoreCase(want)) {
-                // 文案对上了还要落在屏幕上才能信：设置页、列表页也有「静音」两个字。
-                return onScreen(v, host);
+                return true;
             }
         }
         return false;
@@ -268,18 +399,19 @@ final class MuteHit {
     }
 
     /**
-     * 只认纯图形叶子：父容器的宽高是整块布局，按几何判会一次收掉半屏；
-     * TextView 也要排除 —— 右下角那些「关注 / 展开」文字本身就近正方，收进来会误藏。
-     * v3.4.24 的原实现就是 {@code !(ViewGroup) && !(TextView)}，这里原样保留。
+     * 只认纯图形叶子 / 小容器：TextView 排除 —— 右下角那些「关注 / 展开」文字本身就近正方，
+     * 收进来会误藏。
+     *
+     * @return 置信度（几何带内）或 0（不是候选）
      */
-    private static boolean geometry(View v, VideoApps.Kind kind, Host host, int w, int h) {
+    private static int geometry(View v, VideoApps.Kind kind, Host host, int w, int h) {
         if (v instanceof TextView) {
-            return false;
+            return 0;
         }
         int vw = v.getWidth();
         int vh = v.getHeight();
         if (vw < w * 0.05f || vw > w * 0.14f) {
-            return false;
+            return 0;
         }
         // v3.6.10：红果漫剧/短剧播放页的静音键在左下角（「弹」旁边），且直径约 4.9% 屏高，
         // 刚好低于旧版 5% 下限——真机截图 1280x2772 实测 115x135。红果单独放宽高度下限。
@@ -293,11 +425,11 @@ final class MuteHit {
             }
         }
         if (vh < h * (dramaBottomLeft ? 0.03f : 0.05f) || vh > h * 0.14f) {
-            return false;
+            return 0;
         }
         // 近正方：排除进度条、胶囊、细条
         if (Math.abs(vw - vh) > w * 0.035f) {
-            return false;
+            return 0;
         }
         // v3.6.11：抖音主页静音键本体是 143x143 的 FrameLayout（id=syg/ssh），图标只是
         // 里面的子 ImageView；只藏子 ImageView 会留下白色圆底继续烧屏。小尺寸近方容器
@@ -305,27 +437,38 @@ final class MuteHit {
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             if (g.getChildCount() == 0 || g.getChildCount() > 3 || containsTextView(g, 0)) {
-                return false;
+                return 0;
             }
         }
         if (host.containsVideoSurface(v)) {
-            return false;
+            return 0;
         }
         int[] l = host.loc(v);
         if (l == null) {
-            return false;
+            return 0;
         }
         float cx = l[0] + vw / 2f;
         float cy = l[1] + vh / 2f;
         // v3.6.11：只收当前屏幕内的节点 —— 信息流预加载的下一页/上一页静音键也在同一几何带，
-        // 不校验屏幕范围会把 2 个配额先塞满，当前页的反而没收。
+        // 不校验屏幕范围会把配额先塞满，当前页的反而没收。
         if (cx <= 0 || cx >= w || cy <= 0 || cy >= h) {
-            return false;
+            return 0;
         }
-        // 右下（竖屏主位置）与右上（横屏 / B站全屏）两条带；右缘中部是头像与互动列，不碰。
-        boolean bottomRight = cx > w * 0.72f && cy > h * 0.60f;
+        // 右下（竖屏主位置）与右上（横屏 / B站全屏）两条带。
+        // v3.6.12：右下带下限 0.60h → 0.76h，彻底让开右侧互动列（心形/评论约 0.64h）。
+        boolean bottomRight = cx > w * 0.72f && cy > h * 0.76f;
         boolean topRight = cx > w * 0.72f && cy < h * 0.18f;
-        return bottomRight || topRight || dramaBottomLeft;
+        if (dramaBottomLeft) {
+            return 330;
+        }
+        if (bottomRight) {
+            // 越靠右下角越像静音键（真正的静音键贴右下；互动列在同带上方）。
+            return 300 + (int) ((cy / h - 0.76f) * 200f);
+        }
+        if (topRight) {
+            return 280;
+        }
+        return 0;
     }
 
     private static boolean containsTextView(View v, int depth) {

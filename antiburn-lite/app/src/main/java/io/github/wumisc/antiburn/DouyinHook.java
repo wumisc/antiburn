@@ -93,6 +93,11 @@ public final class DouyinHook {
     private static final List<View> redDotList = new ArrayList<>();
     /** v3.0.6 P3：下方标题栏候选列表。三 App 精确三元锚点，只收叶子 TextView。 */
     private static final List<View> captionList = new ArrayList<>();
+    /**
+     * v3.6.12：左下作者名 / 文案 / 标题的通用文字守卫（四家 App 共用，不依赖资源 id）。
+     * 只收贴底左半屏的单行 TextView，隐藏也从 TextView 本身下手，不碰外层容器。
+     */
+    private static final List<View> leftTextList = new ArrayList<>();
     // ---------- v3.0.7：定向隐藏通道 THH（Targeted Hide Channel，纯加性）----------
     // 与 livePaused / anyEnabled / hideEnabled / showAll 完全并行；只读直播状态当门控，
     // 不写 livePaused、不进相位调度、不进 showAll。四列表各自门控、互不串台。
@@ -963,6 +968,24 @@ public final class DouyinHook {
                     }
                     XposedInit.diag("RIGHT-WIDE x" + pool.size());
                 }
+            } else if (rights.isEmpty()) {
+                // v3.6.12：**右缘图标列兜底推广到抖音 / 红果**。
+                // 抖音全系、红果的资源 id 被整体混淆，新版改一下 id 或把互动列拆成独立容器，
+                // collectRight / collectRightEdge 就一路落空（右侧整列残留）。这里复用同一个
+                // 跨父容器池：不依赖 id、不依赖同父，只要「贴右缘、≥2 枚、竖向铺开」就整池收下。
+                // 安全阀：跳过右下角 80% 屏高以下的节点（静音键在 0.886h，交给 MuteHit 管），
+                // 池子上限 10 枚，且只在专用收集器一个都没收到时才启用（原有路径零影响）。
+                List<View> pool = new ArrayList<>();
+                collectRightIconsWideNonMute(root, pool, 0);
+                int sh = screenH(root);
+                if (pool.size() >= 2 && sh > 0 && stackedVertically(pool, sh)) {
+                    for (View v : pool) {
+                        if (!rights.contains(v)) {
+                            rights.add(v);
+                        }
+                    }
+                    XposedInit.diag("RIGHT-WIDE-FALLBACK x" + pool.size());
+                }
             }
             View t = scan(root, DouyinHook::scoreTop);
             List<View> bottoms = collectBottom(root);
@@ -1826,6 +1849,19 @@ public final class DouyinHook {
      * 铺开」整体判定，既不漏也不至于把单个孤立图标当按钮列。</p>
      */
     private static void collectRightIconsWide(View v, List<View> out, int depth) {
+        collectRightIconsWideFiltered(v, out, depth, false);
+    }
+
+    /**
+     * v3.6.12：抖音 / 红果的右缘兜底池 —— 在 {@link #collectRightIconsWide} 基础上排除
+     * 右下角 80% 屏高以下的近方按钮（那是静音键的地盘，由 MuteHit 统一管，避免两套规则打架）。
+     */
+    private static void collectRightIconsWideNonMute(View v, List<View> out, int depth) {
+        collectRightIconsWideFiltered(v, out, depth, true);
+    }
+
+    private static void collectRightIconsWideFiltered(View v, List<View> out, int depth,
+                                                      boolean skipBottomMuteZone) {
         if (v == null || depth > MAX_DEPTH || out.size() >= 10) {
             return;
         }
@@ -1838,14 +1874,21 @@ public final class DouyinHook {
         if (w > 0 && h > 0) {
             for (int i = 0; i < g.getChildCount(); i++) {
                 View c = g.getChildAt(i);
-                if (c == null || rightIconOkWide(c, w, h)) {
+                boolean ok = c != null && rightIconOkWide(c, w, h);
+                if (ok && skipBottomMuteZone) {
+                    int[] cl = loc(c);
+                    if (cl != null && cl[1] + c.getHeight() / 2f > h * 0.80f) {
+                        ok = false;
+                    }
+                }
+                if (c == null || ok) {
                     // 命中：收进池子，且不再往下拆（避免把图标内部贴图当按钮）
                     if (c != null && !out.contains(c)) {
                         out.add(c);
                     }
                     continue;
                 }
-                collectRightIconsWide(c, out, depth + 1);
+                collectRightIconsWideFiltered(c, out, depth + 1, skipBottomMuteZone);
             }
         }
     }
@@ -3164,10 +3207,13 @@ public final class DouyinHook {
             if (isKuaishou) {
                 hideKsShareGuide(lastRoot);
             }
+            // v3.6.12：左下作者名 / 文案通用文字守卫（四家共用，不依赖 id / 文案）
+            applyLeftBottomTextGuard(lastRoot, true);
         } else {
             for (View v : bottomList) {
                 showDeep(v);
             }
+            applyLeftBottomTextGuard(lastRoot, false);
         }
         // v3.6.10：B站竖屏 StoryVideoActivity 的底部信息叠层（充电/UP主+关注/标题/播放量/
         // 声明/搜索条/发弹幕条）压在播放器上，整块高度远超底部横条 14% 上限且含输入框，
@@ -4659,6 +4705,151 @@ public final class DouyinHook {
     private static final List<View> dramaRecoList = new ArrayList<>();
     /** v3.6.10：B站 StoryVideoActivity 底部信息叠层（幽灵隐藏，可点）。 */
     private static final List<View> biliStoryList = new ArrayList<>();
+    /** v3.6.12：左下文字守卫命中数去抖。 */
+    private static int lastLeftTextN = -1;
+
+    /**
+     * v3.6.12：左下作者名 / 文案 / 标题的通用文字守卫 —— 四家 App 共用，不依赖资源 id。
+     *
+     * <p>抖音主页信息流、图文详情页、红果漫剧页的左下角经常是「@作者 + 文案 / 第1集|标题」，
+     * 各版本容器 id 不同、外层容器还可能是白底/渐变条。旧版只靠 id=title / id=desc 两个锚点，
+     * 换了版本或换了页面就漏。这里反过来从「文字本身」兜底：只收贴底（中心 76%~97% 屏高）、
+     * 左半屏（中心 &lt; 55% 屏宽）、单行（高 ≤ 5.5% 屏高、字号 ≤ 3.5% 屏高）的可见 TextView，
+     * 只把 TextView 本身幽灵化（alpha=0，点得到），不碰容器 —— 所以永远不可能因为这条规则
+     * 把整块页面藏黑。</p>
+     *
+     * <p>排除：动作词（关注/点赞/评论…）、纯时间进度（00:12）、空文本、超长段落（&gt;120 字）、
+     * 输入框内文字、隐藏/失效节点。页面里出现任何原生 EditText（评论面板/搜索页）时整条规则
+     * 让位，不改任何节点。</p>
+     */
+    private static void applyLeftBottomTextGuard(View root, boolean on) {
+        if (root == null) {
+            return;
+        }
+        if (!on) {
+            for (View v : leftTextList) {
+                showDeep(v);
+            }
+            leftTextList.clear();
+            return;
+        }
+        if (!(root instanceof ViewGroup)) {
+            return;
+        }
+        // 评论面板 / 搜索页：出现输入框时整条让位，不藏任何文字。
+        if (hasEditBox(root, 0)) {
+            return;
+        }
+        List<View> now = new ArrayList<>();
+        collectLeftBottomTexts(root, now, 0);
+        for (View prev : leftTextList) {
+            if (!now.contains(prev)) {
+                showDeep(prev);
+            }
+        }
+        leftTextList.clear();
+        leftTextList.addAll(now);
+        for (View v : now) {
+            hideGhost(v);
+        }
+        if (now.size() != lastLeftTextN) {
+            lastLeftTextN = now.size();
+            XposedInit.diag("LEFTTEXT x" + now.size());
+        }
+    }
+
+    private static void collectLeftBottomTexts(View v, List<View> out, int depth) {
+        if (v == null || depth > MAX_DEPTH || out.size() >= 12) {
+            return;
+        }
+        if (!(v instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup g = (ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if (c == null || c.getVisibility() == View.GONE || isOwnOverlay(c)) {
+                continue;
+            }
+            if (c instanceof TextView && leftBottomTextOk((TextView) c)) {
+                if (!out.contains(c)) {
+                    out.add(c);
+                }
+                continue;
+            }
+            collectLeftBottomTexts(c, out, depth + 1);
+        }
+    }
+
+    private static boolean leftBottomTextOk(TextView tv) {
+        try {
+            if (!tv.isShown() || tv.getWidth() <= 0 || tv.getHeight() <= 0) {
+                return false;
+            }
+            CharSequence raw = tv.getText();
+            String s = normText(raw);
+            if (s.isEmpty() || s.length() > 120) {
+                return false;
+            }
+            // 纯数字 / 时间进度 / 进度百分比：不是作者文案
+            if (s.matches("[0-9:./%\\s]+")) {
+                return false;
+            }
+            // 动作词（点赞/评论/收藏/分享/关注…）不是文案
+            if (isActionWord(raw)) {
+                return false;
+            }
+            // 输入框 / 搜索框内的文字不碰（向上 12 层找 EditText 或类名带 Input）
+            View p = tv;
+            for (int i = 0; i < 12 && p != null; i++) {
+                if (p instanceof android.widget.EditText
+                        || p.getClass().getName().contains("EditText")
+                        || p.getClass().getName().contains("InputCompat")) {
+                    return false;
+                }
+                if (!(p.getParent() instanceof View)) {
+                    break;
+                }
+                p = (View) p.getParent();
+            }
+            View root = tv.getRootView();
+            int w = screenW(tv), h = screenH(tv);
+            if (w <= 0 || h <= 0 || root == null) {
+                return false;
+            }
+            int[] l = loc(tv);
+            int[] rl = loc(root);
+            if (l == null || rl == null) {
+                return false;
+            }
+            int top = l[1] - rl[1];
+            int vw = tv.getWidth(), vh = tv.getHeight();
+            if (vh > h * 0.055f) {
+                return false;
+            }
+            if (tv.getTextSize() > h * 0.035f) {
+                return false;
+            }
+            float cx = l[0] - rl[0] + vw / 2f;
+            float cy = top + vh / 2f;
+            if (cy < h * 0.76f || cy > h * 0.97f) {
+                return false;
+            }
+            if (cx >= w * 0.55f) {
+                return false;
+            }
+            int leftInRoot = l[0] - rl[0];
+            if (leftInRoot < -w * 0.02f || leftInRoot > w * 0.25f) {
+                return false;
+            }
+            if (vw > w * 0.80f) {
+                return false;
+            }
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
     private static int lastBiliStoryN = -1;
     /** 三条新规则的日志去抖：只有数量变化才写一行，避免每秒刷屏。 */
     private static int lastProfileBottomN = -1;
