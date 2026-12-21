@@ -841,8 +841,9 @@ public class FeatureAuditTest {
         // 直播暂停：字段 + 提交 + 两处短路 + 信号发布
         check(douyinCode.contains("private static volatile boolean livePaused = false"),
                 "T-18g 新增直播间暂停状态", "");
-        check(douyinCode.contains("boolean pausedNow = !isVideoApp && !hasTab && (hasLiveInput || videoLivePage)"),
-                "T-18h 直播间判定改为双结构闸（底部输入条 + 无首页 Tab）", "");
+        check(douyinCode.contains("boolean pausedNow = !isVideoApp && !hasTab")
+                        && douyinCode.contains("((hasLiveInput && liveEvidence) || videoLivePage)"),
+                "T-18h 直播间判定双结构闸（v3.6.13：输入条还需直播专属节点/文案佐证，普通作品页不再误暂停）", "");
         check(douyinCode.contains("LivePause.publish(selfPkg, paused)"),
                 "T-18i 暂停状态按包名与时间戳发布给 SystemUI", "");
         int anyIdx = douyinCode.indexOf("boolean anyEnabled;");
@@ -923,9 +924,9 @@ public class FeatureAuditTest {
         check(liveCode.contains("writeBroken"),
                 "T-19o 共享路径写不进去就停止重试，不每 5 秒空转", "");
         check(douyinCode.contains("hasLiveInputBar(root, 0)")
-                        && douyinCode.contains("!hasTab && (hasLiveInput || videoLivePage)"),
-                "T-19p 直播暂停改用「底部输入条 + 无首页 Tab」双结构闸", "");
-        check(douyinCode.contains("!hasTab && (hasLiveInput || videoLivePage)")
+                        && douyinCode.contains("(hasLiveInput && liveEvidence) || videoLivePage"),
+                "T-19p 直播暂停双结构闸 + 直播证据（v3.6.13 收紧）", "");
+        check(douyinCode.contains("boolean liveEvidence = liveStrongHit || videoLivePage")
                         && !douyinCode.contains("pausedNow = !isVideoApp && (liveStrongHit"),
                 "T-19q 整体暂停既不由 strongCorner、也不由文案单独成立（普通页不会误入）", "");
         check(douyinCode.contains("liveStreak >= 2"),
@@ -1834,9 +1835,9 @@ public class FeatureAuditTest {
                 "T-36n 版本号升到 vc54 / 2.9.2", "");
         check(!hook292.contains("s.equals(\"直播\")") && !hook292.contains("up.contains(\"LIVE\")"),
                 "T-36o 文案判定不再认单独的「直播」tab（普通推荐页被误判的根因）", "");
-        check(hook292.contains("!hasTab && (hasLiveInput || videoLivePage)")
+        check(hook292.contains("(hasLiveInput && liveEvidence) || videoLivePage")
                         && hook292.contains("hasLiveInputBar(root, 0)"),
-                "T-36p 暂停必须「底部有输入条 且 没有首页 Tab」，双结构闸压过文案", "");
+                "T-36p 暂停必须「底部有输入条 + 直播证据 且 没有首页 Tab」（v3.6.13）", "");
 
         // ---------- T-37 v2.9.3：快手右侧列的四个确定缺陷 ----------
         // 真机反馈「快手导航栏正常、右侧按钮区从来没生效过」。从代码上能指出四处
@@ -1897,8 +1898,8 @@ public class FeatureAuditTest {
         check(hook292.contains("private static boolean hasLiveInputBar(View v, int depth)")
                         && hook292.contains("说点什么"),
                 "T-38e 新增「底部输入条」硬结构闸（普通视频页无输入框）", "");
-        check(hook292.contains("!hasTab && (hasLiveInput || videoLivePage)"),
-                "T-38f 暂停判定必须同时过「无首页 Tab」与「输入条 / 文案」", "");
+        check(hook292.contains("(hasLiveInput && liveEvidence) || videoLivePage"),
+                "T-38f 暂停判定必须同时过「无首页 Tab」与「输入条 / 直播证据」", "");
         check(hook292.contains("LIVE_ROOM_HIDE && livePaused && Config.enableLive"),
                 "T-38g 直播页有自己的进入隐藏窗口条件（否则三区永不执行）", "");
         check(hook292.contains("private static boolean hideLiveCandidate(View v, String what)")
@@ -2063,8 +2064,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 211
-                    && "3.6.12".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 212
+                    && "3.6.13".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2141,8 +2142,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 211
-                    && "3.6.12".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 212
+                    && "3.6.13".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2180,8 +2181,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 211
-                    && "3.6.12".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 212
+                    && "3.6.13".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2223,8 +2224,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 211
-                    && "3.6.12".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 212
+                    && "3.6.13".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2300,8 +2301,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 211
-                    && "3.6.12".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 212
+                    && "3.6.13".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2345,8 +2346,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 211
-                    && "3.6.12".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 212
+                    && "3.6.13".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2614,7 +2615,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 211 && "3.6.12".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 212 && "3.6.13".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3529,9 +3530,10 @@ public class FeatureAuditTest {
                     // + B站 StoryVideo 底部叠层补遮 + 悬浮球久置自动隐藏。归一化基线重锁。
                     // v3.6.11 授权改动：抖音评论框占位词表补全、静音轮后移、左下作者/文案底栏、
                     // 红果弹幕按钮锚点、悬浮球隐藏置 INVISIBLE。归一化基线重锁。
+                    // v3.6.13 授权改动：hasEditBox 可见性 / hasLiveInputBar isShown / pausedNow 直播证据闸 / BILI story 过滤，基线重锁
                     // v3.6.12 授权改动：MuteHit 候选池排序（MuteHit 不在 dyNorm 内）、
                     // 右缘兜底推广（collectRightIconsWideFiltered）、左下文字通用守卫。归一化基线重锁。
-                    check("8b97fdbefa5403c212855330432d81079ef61d4235d9a42b13fd13f7f958945c".equals(dyNormHash)
+                    check("881b6fcbe79330546cedb91de68444827359772f149faaf3abf84caa2d4f0fdd".equals(dyNormHash)
                             && count(dyNorm, Pattern.quote("key.equals(lastHookSig)")) == 1
                             && count(dyNorm, Pattern.quote("lastHookSig = key;")) == 1
                             && fetchLines == 11
@@ -4007,8 +4009,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 211
-                    && "3.6.12".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 212
+                    && "3.6.13".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6258,9 +6260,9 @@ public class FeatureAuditTest {
                     "private static void collectRightIconsWide(");
             check(top131.contains("loc[0] >= w || loc[0] + g.getWidth() <= 0"),
                     "T-131-A6 scoreTop 拒绝屏外横向预加载页顶栏（pos=(1280,152) 不再被选中）", "");
-            check(hook131.contains("!hasTab && (hasLiveInput || videoLivePage)")
+            check(hook131.contains("(hasLiveInput && liveEvidence) || videoLivePage")
                             && countLiteral(hook131, "hasLiveInputBar(root, 0)") == 1,
-                    "T-131-A7 暂停判定仍只走 hasLiveInputBar（未旁路、未新增第二判据）", "");
+                    "T-131-A7 暂停判定仍只走 hasLiveInputBar（v3.6.13 加直播证据防误判）", "");
         }
 
         // ---------- T-132 v3.6.10 抖音静音/红果漫剧/B站Story叠层 + 悬浮球久置隐藏 ----------
@@ -6369,6 +6371,43 @@ public class FeatureAuditTest {
                             && lb134.contains("vh > h * 0.055f") && lb134.contains("tv.getTextSize() > h * 0.035f")
                             && lb134.contains("cy < h * 0.76f || cy > h * 0.97f") && lb134.contains("cx >= w * 0.55f"),
                     "T-134-A6 左下文字守卫：输入框让位/排除动作词与时间条/单行字号/左下几何", "");
+        }
+
+        // ---------- T-135 v3.6.13 四家残留根因修复（红果新 dex / 抖音误直播 / 隐藏输入框 / B站名额 / 静音 id） ----------
+        System.out.println();
+        System.out.println("== T-135 v3.6.13 四家残留根因修复 ==");
+        {
+            String hook135 = stripComments(read(dir.resolve("DouyinHook.java")));
+            String mute135 = stripComments(read(dir.resolve("MuteHit.java")));
+            String app135 = stripComments(read(dir.resolve("AbApplication.java")));
+            check(app135.contains("pidof ") && app135.contains("am force-stop ") && app135.contains("boolean running"),
+                    "T-135-A1 更新后对仍在运行且未热重载的目标 am force-stop（红果旧 dex 残留根因）", "");
+            String edit135 = slice(hook135, "private static boolean hasEditBox(View v, int depth)",
+                    "/** 底部固定条文案");
+            check(edit135.contains("v.getVisibility() != View.VISIBLE"),
+                    "T-135-A2 hasEditBox 只认可见输入框（隐藏预创建框不再让左下文字守卫永久让位）", "");
+            String cmt135 = slice(hook135, "private static boolean isCommentInputBox(String raw)",
+                    "private static boolean hasLiveInputBar(View v, int depth)");
+            check(cmt135.contains("raw.contains(\"想法\")") && cmt135.contains("raw.contains(\"此刻\")")
+                            && cmt135.contains("raw.contains(\"说说\")") && cmt135.contains("raw.contains(\"评论\")"),
+                    "T-135-A3 评论输入框词根泛化（分享你此刻的想法 / 发条有爱评论~ 都不再当直播条）", "");
+            String live135 = slice(hook135, "private static boolean hasLiveInputBar(View v, int depth)",
+                    "private static View findBottomDock(View v, int depth)");
+            check(live135.contains("if (!v.isShown())") && hook135.contains("boolean liveEvidence = liveStrongHit || videoLivePage")
+                            && hook135.contains("((hasLiveInput && liveEvidence) || videoLivePage)"),
+                    "T-135-A4 直播输入条只认可见节点 + 暂停需直播专属节点/文案佐证（UltraDetail 不再锁死）", "");
+            String bili135 = slice(hook135, "private static void collectBiliStoryChrome(View v, List<View> out, int depth, int w, int h)",
+                    "private static View biliStoryEscalate(View anchor, int w, int h)");
+            check(bili135.contains("if (!v.isShown()") && bili135.contains("acx <= 0 || acx >= w")
+                            && bili135.contains("acy <= 0 || acy >= h"),
+                    "T-135-A5 B站 Story 叠层只收屏内可见锚点（复用页幽灵不再占满 4 个名额）", "");
+            check(mute135.contains("idMuteLike(id)") && mute135.contains("950 + bonus")
+                            && mute135.contains("contains(\"mute\")") && mute135.contains("nearSquare(v, w)"),
+                    "T-135-A6 静音键新增通用 id 词根锚点 mute/sound/volume（仍限小尺寸近方屏内）", "");
+            String guard135 = slice(hook135, "private static void applyLeftBottomTextGuard(View root, boolean on)",
+                    "private static void collectLeftBottomTexts(");
+            check(guard135.contains("for (View prev : leftTextList)") && guard135.contains("leftTextList.clear()"),
+                    "T-135-A7 左侧输入框出现时先恢复上一页藏过的文字再让位", "");
         }
 
         // ---------- T-126 v3.6.2 护眼暖色滤镜（真·偏色层）----------

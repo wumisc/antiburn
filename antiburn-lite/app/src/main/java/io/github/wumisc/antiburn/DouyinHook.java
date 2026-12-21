@@ -1229,7 +1229,14 @@ public final class DouyinHook {
             // 都不可能进入直播路径。这正是 v2.9.1「抖音又完了」的根因。
             boolean hasLiveInput = hasLiveInputBar(root, 0);
             liveInputSeen = hasLiveInput;
-            boolean pausedNow = !isVideoApp && !hasTab && (hasLiveInput || videoLivePage);
+            // v3.6.13：底部输入条必须配合「直播专属节点」或直播文案才允许整页暂停。
+            // 作品详情 / 合集 / 图文页底部也可能有输入条（占位文案每版都变），仅凭
+            // 「无主 Tab + 有输入条」会把普通作品页误判成直播间，右列 / 底部 / 静音全失效。
+            // 真直播间的 liveNode（顶部主播栏 / 底部礼物弹幕条 / 右侧连麦）与「直播中」文案
+            // 至少会命中一项，双闸门不会漏掉真直播间。
+            boolean liveEvidence = liveStrongHit || videoLivePage;
+            boolean pausedNow = !isVideoApp && !hasTab
+                    && ((hasLiveInput && liveEvidence) || videoLivePage);
             liveStreak = pausedNow ? Math.min(liveStreak + 1, 3) : 0;
             // 进（需连续 2 次，约 2 秒）/ 出（1 次不命中即恢复）刻意不对称：
             // 宁可晚 2 秒进暂停，也不让用户退出来以后还被锁住。
@@ -1467,6 +1474,12 @@ public final class DouyinHook {
     /** 子树里是否有输入框（原生 EditText 或类名带 EditText/InputCompat 的自绘输入条） */
     private static boolean hasEditBox(View v, int depth) {
         if (v == null || depth > MAX_DEPTH) {
+            return false;
+        }
+        // v3.6.13：只认真正可见的输入框。旧实现把 GONE / INVISIBLE 的预创建评论框也算进来，
+        // 抖音图文详情 / 快手图文页整棵树上只要挂着一个隐藏 EditText，左下文字守卫就永远让位
+        // （真机日志里 3.6.12 一条 LEFTTEXT 都没有，作者名 / 文案 / 相关搜索全部残留）。
+        if (v.getVisibility() != View.VISIBLE) {
             return false;
         }
         if (v instanceof android.widget.EditText) {
@@ -4480,11 +4493,22 @@ public final class DouyinHook {
                 // 「有什么想法，展开说说」——旧词表只认「评论」，它被当成直播输入条 →
                 // livePaused 误判为 true → 整页只走 hideLiveAreas，右列/底部/静音全不藏。
                 || raw.contains("有什么想法") || raw.contains("展开说说")
-                || raw.contains("有爱评论") || raw.contains("留下你的精彩");
+                || raw.contains("有爱评论") || raw.contains("留下你的精彩")
+                // v3.6.13：抖音图文 / 个人作品详情页（UltraDetailActivity）的评论占位文案随版本变：
+                // 「分享你此刻的想法」「发条有爱评论~」「说点什么，留下你的精彩」…… 只认某个整句
+                // 永远追不上宿主改文案。这里收成「评论 / 想法 / 说说 / 聊聊」等语义词根，任一带
+                // 评论语义的底部输入条都不再被当成直播间输入条。
+                || raw.contains("想法") || raw.contains("说说") || raw.contains("聊聊")
+                || raw.contains("此刻") || raw.contains("写评论") || raw.contains("来评论");
     }
 
     private static boolean hasLiveInputBar(View v, int depth) {
         if (v == null || depth > MAX_DEPTH || v.getVisibility() == View.GONE) {
+            return false;
+        }
+        // v3.6.13：隐藏/预创建的输入框不算。旧实现只看 GONE，INVISIBLE 或父容器不可见的
+        // 复用输入框仍会被当成「直播间输入条」→ 整页被误判成直播页而暂停。
+        if (!v.isShown()) {
             return false;
         }
         int[] l = loc(v);
@@ -4736,8 +4760,13 @@ public final class DouyinHook {
         if (!(root instanceof ViewGroup)) {
             return;
         }
-        // 评论面板 / 搜索页：出现输入框时整条让位，不藏任何文字。
+        // 评论面板 / 搜索页：出现「可见的」输入框时整条让位，并把上一页藏过的文字恢复，
+        // 避免离开输入页后旧文字仍停在 alpha=0（v3.6.13）。
         if (hasEditBox(root, 0)) {
+            for (View prev : leftTextList) {
+                showDeep(prev);
+            }
+            leftTextList.clear();
             return;
         }
         List<View> now = new ArrayList<>();
@@ -5606,7 +5635,23 @@ public final class DouyinHook {
         if (isOwnOverlay(v)) {
             return;
         }
+        // v3.6.13：只收当前屏幕上真正可见的锚点。StoryVideo 的 ViewPager 复用会把上一页 /
+        // 下一页的叠层留在树里（isShown 仍可能为 true，但坐标在屏外）；旧实现让这些幽灵
+        // 节点占满 4 个名额，当前页的 UP 主 / 标题 / 弹幕条一个都收不到 →「刷两个视频后
+        // 底部残留」。这里同时要求 isShown 且中心在屏内。
+        if (!v.isShown() || v.getWidth() <= 0 || v.getHeight() <= 0) {
+            return;
+        }
         if (isBiliStoryAnchor(v)) {
+            int[] al = loc(v);
+            if (al == null) {
+                return;
+            }
+            float acx = al[0] + v.getWidth() / 2f;
+            float acy = al[1] + v.getHeight() / 2f;
+            if (acx <= 0 || acx >= w || acy <= 0 || acy >= h) {
+                return;
+            }
             View c = biliStoryEscalate(v, w, h);
             if (c != null && !out.contains(c)) {
                 out.add(c);

@@ -281,6 +281,14 @@ final class MuteHit {
                 }
             }
         }
+        // 1b) 通用 id 语义：宿主给静音键起过 slide_play_mute / story_ctrl_mute /
+        //     cancel_mute_button 等各种名字，只靠白名单永远追不上版本。id 里带 mute/sound/
+        //     volume 的小型近方控件视作静音键（仍限定 smallEnough + nearSquare + onScreen，
+        //     设置页整条卡片不会被误收）。v3.6.13。
+        if (id != null && idMuteLike(id) && smallEnough(v, w, h)
+                && nearSquare(v, w) && onScreen(v, host)) {
+            return 950 + bonus;
+        }
         // 2) 无障碍描述（contentDescription）—— 只看小按钮 + 近方 + 屏内。
         if (descMatch(v) && smallEnough(v, w, h) && nearSquare(v, w) && onScreen(v, host)) {
             return 800 + bonus;
@@ -293,6 +301,11 @@ final class MuteHit {
         // 4) 几何兜底（小尺寸近方 + 落在静音键专属带里）。
         int g = geometry(v, kind, host, w, h);
         return g > 0 ? g + bonus : 0;
+    }
+
+    private static boolean idMuteLike(String id) {
+        String s = id.toLowerCase(java.util.Locale.ROOT);
+        return s.contains("mute") || s.contains("sound") || s.contains("volume");
     }
 
     private static boolean hasImage(View v, int depth) {

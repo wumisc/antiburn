@@ -111,6 +111,7 @@ public final class AbApplication extends Application {
                 }
                 StringBuilder killed = new StringBuilder();
                 StringBuilder kept = new StringBuilder();
+                StringBuilder skipped = new StringBuilder();
                 for (String line : list.split("\n")) {
                     String p = line.trim();
                     if (!p.startsWith("package:")) {
@@ -129,20 +130,30 @@ public final class AbApplication extends Application {
                         kept.append(p).append(' ');
                         continue;
                     }
-                    // v3.4.39：am force-stop → am kill。
-                    // force-stop 会把 App 置成 stopped 状态：推送、角标、自启全断，直到用户
-                    // 亲手点开；正在刷视频的人也会被直接踢回桌面。am kill 只清「安全可杀」的
-                    // 后台进程 —— 前台正在用的那个它自己会跳过，恰好就是想要的效果。
-                    if (ConfStore.execSu("am kill " + p)) {
-                        killed.append(p).append(' ');
+                    // v3.6.13：对「仍在运行且未热重载」的目标用 am force-stop。
+                    // am kill 只杀安全可杀的后台进程（带前台服务/播放服务/常驻通知的 App 经常
+                    // 杀不掉），日志 id 216/217 里红果进程连续两版都没出现 ENTER —— 它一直跑着
+                    // 旧 dex，截图里的「隐」球是旧代码画的，新规则一条都没生效。
+                    // 先 pidof 判断是否真的在跑：没跑的 App 不动（避免无谓置 stopped 丢通知）。
+                    // am kill 不杀前台进程，所以 force-stop 只在「确实有残留进程」时补一刀；
+                    // 更新后用户重开一次即可加载新 dex。
+                    String pids = ConfStore.execSuCapture("pidof " + p + " 2>/dev/null", 2_000L);
+                    boolean running = pids != null && !pids.trim().isEmpty();
+                    if (!running) {
+                        skipped.append(p).append(' ');
+                    } else if (ConfStore.execSu("am force-stop " + p)) {
+                        killed.append(p).append("(pid=").append(pids.trim()).append(") ");
+                    } else if (ConfStore.execSu("am kill " + p)) {
+                        killed.append(p).append("(kill) ");
                     }
                 }
                 sp.edit().putInt("killed_for_vc", vc).apply();
                 Diag.force("KILL ver=" + ver + " 更新后 " + (KILL_DELAY_MS / 1000)
                         + "s 补清后台：" + killed
                         + (kept.length() > 0 ? "，已热重载跳过：" + kept : "")
-                        + "（注意：am kill 不杀前台进程 —— 若你正开着该 App，它仍跑旧 dex，"
-                        + "需在最近任务里划掉后重开）");
+                        + (skipped.length() > 0 ? "，未运行：" + skipped : "")
+                        + "（am kill 不杀前台进程，故运行中的目标用 am force-stop 强制换新 dex，"
+                        + "重开 App 即可）");
             } catch (Throwable ignored) {
             }
         }, "ab-restart-targets").start();
