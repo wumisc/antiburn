@@ -112,6 +112,7 @@ public final class AbApplication extends Application {
                 StringBuilder killed = new StringBuilder();
                 StringBuilder kept = new StringBuilder();
                 StringBuilder skipped = new StringBuilder();
+                StringBuilder failed = new StringBuilder();
                 for (String line : list.split("\n")) {
                     String p = line.trim();
                     if (!p.startsWith("package:")) {
@@ -137,8 +138,12 @@ public final class AbApplication extends Application {
                     // 先 pidof 判断是否真的在跑：没跑的 App 不动（避免无谓置 stopped 丢通知）。
                     // am kill 不杀前台进程，所以 force-stop 只在「确实有残留进程」时补一刀；
                     // 更新后用户重开一次即可加载新 dex。
-                    String pids = ConfStore.execSuCapture("pidof " + p + " 2>/dev/null", 2_000L);
-                    boolean running = pids != null && !pids.trim().isEmpty();
+                    String pids = ConfStore.execSuCapture("pidof " + p + " 2>/dev/null", 8_000L);
+                    if (pids == null) {
+                        failed.append(p).append(' ');
+                        continue;   // su 超时不能当成「没运行」，留给前台自愈再补
+                    }
+                    boolean running = !pids.trim().isEmpty();
                     if (!running) {
                         skipped.append(p).append(' ');
                     } else if (ConfStore.execSu("am force-stop " + p)) {
@@ -147,11 +152,14 @@ public final class AbApplication extends Application {
                         killed.append(p).append("(kill) ");
                     }
                 }
-                sp.edit().putInt("killed_for_vc", vc).apply();
+                if (killed.length() > 0 || failed.length() == 0) {
+                    sp.edit().putInt("killed_for_vc", vc).apply();
+                }
                 Diag.force("KILL ver=" + ver + " 更新后 " + (KILL_DELAY_MS / 1000)
                         + "s 补清后台：" + killed
                         + (kept.length() > 0 ? "，已热重载跳过：" + kept : "")
                         + (skipped.length() > 0 ? "，未运行：" + skipped : "")
+                        + (failed.length() > 0 ? "，pidof失败：" + failed : "")
                         + "（am kill 不杀前台进程，故运行中的目标用 am force-stop 强制换新 dex，"
                         + "重开 App 即可）");
             } catch (Throwable ignored) {

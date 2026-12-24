@@ -2064,8 +2064,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 212
-                    && "3.6.13".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 213
+                    && "3.6.14".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2142,8 +2142,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 212
-                    && "3.6.13".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 213
+                    && "3.6.14".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2181,8 +2181,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 212
-                    && "3.6.13".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 213
+                    && "3.6.14".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2224,8 +2224,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 212
-                    && "3.6.13".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 213
+                    && "3.6.14".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2301,8 +2301,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 212
-                    && "3.6.13".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 213
+                    && "3.6.14".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2346,8 +2346,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 212
-                    && "3.6.13".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 213
+                    && "3.6.14".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2615,7 +2615,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 212 && "3.6.13".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 213 && "3.6.14".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3737,7 +3737,8 @@ public class FeatureAuditTest {
                     // v3.0.16 授权改动：应用内遮盖通道重开（仅 overlay 引擎）
                     // v3.2.16 授权改动：无障碍探针 NDUMP（免 root 采集红点/右侧列/底栏节点），基线重锁
                     // v3.4.8 授权改动：遮罩 View 移出无障碍树（IMPORTANT_FOR_ACCESSIBILITY_NO），基线重锁
-                    {"BurnInMaskService.java", "912a3661fac055529c6527364e03e4c1d3912978907714876f36346f963f8d2c"},
+                    // v3.6.14 授权改动：前台旧进程自愈（/proc 启动时刻 + force-stop），基线重锁
+                    {"BurnInMaskService.java", "126b49f1392b79c9857791ae8793f13206d48a3c17a15f22a277d22c02d1a169"},
                     {"BootReceiver.java", "8383a771e4ce1e3fc9d9fa7da4b6e00f66740a901a3a56ca8041b3c10ba2aeea"},
                     {"VideoApps.java", "a2d2e5d5d3ccd65e6dc2960a2e80d7237ede53230161fdf790f6812327dddea4"},
                     {"VideoAppProbe.java", "339431f7762ed59befe066a22da5a0049ada5c8c88c3452a7c277687967de0b1"},
@@ -3926,7 +3927,7 @@ public class FeatureAuditTest {
             // G8c：无障碍侧三文件零改（哈希=开工前基线，实施者按 sha256sum 实测，待主理人复核）
             String cfgH = sha256(read(dir.resolve("../../../../../res/xml/accessibility_service_config.xml")));
             boolean a11yZero = // v3.2 授权：MASK 日志签名对 fg 去抖（前台插件进程抖动不再每次写盘）
-                    "912a3661fac055529c6527364e03e4c1d3912978907714876f36346f963f8d2c".equals(sha256(bmsRaw))
+                    "126b49f1392b79c9857791ae8793f13206d48a3c17a15f22a277d22c02d1a169".equals(sha256(bmsRaw))
                     && "c33f8b30633d0b54c20518104258a8841665e498f7150bc8de67688a8d86381c".equals(sha256(read(dir.resolve("OverlayGeometry.java"))))
                     && "9026c696e17c9f16dff35e1146a59117c81a680342a337ce8cf02dcb6a5488bb".equals(cfgH);
             check(a11yZero, "T-54-G8c 无障碍侧 3 文件哈希==v3.2.2 基线（BMS/config 已授权变更）", "");
@@ -4009,8 +4010,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 212
-                    && "3.6.13".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 213
+                    && "3.6.14".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6408,6 +6409,27 @@ public class FeatureAuditTest {
                     "private static void collectLeftBottomTexts(");
             check(guard135.contains("for (View prev : leftTextList)") && guard135.contains("leftTextList.clear()"),
                     "T-135-A7 左侧输入框出现时先恢复上一页藏过的文字再让位", "");
+        }
+
+        // ---------- T-136 v3.6.14 旧进程自愈：更新后前台目标跑旧 dex 就 force-stop ----------
+        System.out.println();
+        System.out.println("== T-136 v3.6.14 旧进程自愈 ==");
+        {
+            String bms136 = stripComments(read(dir.resolve("BurnInMaskService.java")));
+            String app136 = stripComments(read(dir.resolve("AbApplication.java")));
+            check(bms136.contains("maybeSelfHeal(pkg)") && bms136.contains("healTargetPkg(")
+                            && bms136.contains("SELFHEAL pkg=") && bms136.contains("/proc/$p/stat")
+                            && bms136.contains("stat -c %Y /proc/$p"),
+                    "T-136-A1 无障碍进程在前台切换时检查目标进程启动时刻（/proc stat + mtime）", "");
+            check(bms136.contains("ConfigProvider.reloadAtOf(this, pkg)")
+                            && bms136.contains("reloaded >= apkUpd") && bms136.contains("heal_vc_"),
+                    "T-136-A2 已热重载的进程跳过，每包每版只检查一次，不反复打断用户", "");
+            check(bms136.contains("procStart + 5_000L < apkUpd")
+                            && bms136.contains("am force-stop ") && bms136.contains("Toast.makeText"),
+                    "T-136-A3 进程早于 APK 安装时刻则提示并 force-stop，重开即注入新 dex", "");
+            check(app136.contains("pidof \" + p + \" 2>/dev/null\", 8_000L")
+                            && app136.contains("pidof失败") && app136.contains("killed.length() > 0 || failed.length() == 0"),
+                    "T-136-A4 启动补清 pidof 超时放宽到 8s，超时不当成未运行且不记账，留给前台自愈", "");
         }
 
         // ---------- T-126 v3.6.2 护眼暖色滤镜（真·偏色层）----------

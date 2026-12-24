@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -22,10 +23,12 @@ import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityWindowInfo;
+import android.widget.Toast;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 免 root 遮盖引擎：用无障碍覆盖层周期性盖住状态栏 / 导航栏，让那块 OLED 像素停发光。
@@ -131,6 +134,10 @@ public class BurnInMaskService extends AccessibilityService {
     private static final int DUMP_MAX_LINES = 120;
     private volatile String lastDumpPkg;
     private volatile long lastDumpAt = 0L;
+
+    // v3.6.14：更新后自动换新 dex 的自愈闸（见 maybeSelfHeal）。
+    private static final AtomicBoolean healRunning = new AtomicBoolean(false);
+    private volatile long lastHealCheckAt = 0L;
 
     /** 当前相位开始时间与相位（true = 遮盖中） */
     private long phaseStart = 0L;
@@ -590,6 +597,7 @@ public class BurnInMaskService extends AccessibilityService {
                 foregroundPkg = pkg;
                 // v3.0.24：把前台包名交给常驻通知的实时判断（非目标包只更新前台，不覆盖目标）
                 ForegroundWatch.onForeground(this, pkg);
+                maybeSelfHeal(pkg);
                 maybeDumpNodes(pkg);
                 // v2.7.5：空转期间是 5 秒一帧，若只等下一帧，切进目标应用后要 5 秒才盖上，
                 // 用户会当成「没生效」。这里立刻插一帧，响应仍是一次事件驱动，不增加常驻唤醒。
@@ -604,6 +612,124 @@ public class BurnInMaskService extends AccessibilityService {
     @Override
     public void onInterrupt() {
         // 无障碍服务被系统中断（例如用户关掉服务）。窗口会在 onUnbind 里撤掉。
+    }
+
+    // ---------- v3.6.14：旧进程自愈（更新后换新 dex） ----------
+
+    /**
+     * v3.6.14：目标 App 切到前台时检查它的进程是不是在模块安装之前就起来了。
+     *
+     * <p>3.6.13 的 force-stop 只在模块 App 启动后 120 秒跑一次，且 pidof 超时 2 秒；
+     * 真机日志 id 221/222 里红果 3.6.13 全程没有 ENTER，但 NDUMP 里还有旧进程画的「隐」球——
+     * 说明它一直跑着旧 dex。这里改成：每次有目标 App 来到前台，用 root 读一次
+     * {@code /proc/<pid>/stat} 的启动时刻；进程比 APK 安装时刻早（且没热重载）就立刻
+     * {@code am force-stop} 一次，用户重开即加载新 dex。每个包每版只检查/处理一次，
+     * 不干扰已经跑新代码的进程。</p>
+     */
+    private void maybeSelfHeal(String pkg) {
+        try {
+            if (pkg == null || VideoApps.of(pkg) == VideoApps.Kind.NONE) {
+                return;
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastHealCheckAt < 1_500L) {
+                return;
+            }
+            lastHealCheckAt = now;
+            int vc = BuildConfig.VERSION_CODE;
+            SharedPreferences sp = getSharedPreferences("antiburn_selfheal", MODE_PRIVATE);
+            if (sp.getInt("heal_vc_" + pkg, -1) == vc) {
+                return;
+            }
+            long apkUpd = 0L;
+            try {
+                apkUpd = getPackageManager()
+                        .getPackageInfo(getPackageName(), 0).lastUpdateTime;
+            } catch (Throwable ignored) {
+            }
+            if (apkUpd <= 0L || now - apkUpd < 8_000L) {
+                return;   // 刚安装，给 PackageManager 与热重载留窗口
+            }
+            if (!healRunning.compareAndSet(false, true)) {
+                return;
+            }
+            final long upd = apkUpd;
+            new Thread(() -> {
+                try {
+                    healTargetPkg(pkg, vc, upd, sp);
+                } catch (Throwable ignored) {
+                } finally {
+                    healRunning.set(false);
+                }
+            }, "ab-selfheal").start();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void healTargetPkg(String pkg, int vc, long apkUpd, SharedPreferences sp) {
+        long reloaded = ConfigProvider.reloadAtOf(this, pkg);
+        if (reloaded >= apkUpd && reloaded > 0L) {
+            sp.edit().putInt("heal_vc_" + pkg, vc).apply();
+            emitProbe(System.currentTimeMillis() + " [a11y] SELFHEAL pkg=" + pkg
+                    + " fresh=1 hotreload=1\n");
+            return;
+        }
+        // 一条 su 拿 pid / 进程启动时刻（/proc/<pid> 的 mtime 与 starttime 双保险）。
+        String cmd = "p=$(pidof " + pkg + " 2>/dev/null | awk '{print $1}'); "
+                + "if [ -z \"$p\" ]; then echo none; exit 0; fi; "
+                + "m=$(stat -c %Y /proc/$p 2>/dev/null); "
+                + "s=$(awk '{print $22}' /proc/$p/stat 2>/dev/null); "
+                + "u=$(awk '{print $1}' /proc/uptime 2>/dev/null); "
+                + "echo \"$p $m $s $u\"";
+        String out = ConfStore.execSuCapture(cmd, 8_000L);
+        if (out == null) {
+            emitProbe(System.currentTimeMillis() + " [a11y] SELFHEAL pkg=" + pkg
+                    + " su-fail（下次前台再试）\n");
+            return;
+        }
+        out = out.trim();
+        if (out.isEmpty() || out.startsWith("none")) {
+            sp.edit().putInt("heal_vc_" + pkg, vc).apply();
+            emitProbe(System.currentTimeMillis() + " [a11y] SELFHEAL pkg=" + pkg
+                    + " none（当前无进程）\n");
+            return;
+        }
+        String[] parts = out.split("\\s+");
+        long nowWall = System.currentTimeMillis();
+        long procStart = 0L;
+        try {
+            long m = parts.length > 1 ? Long.parseLong(parts[1]) : 0L;
+            if (m > 1_000_000_000L) {
+                procStart = m * 1000L;           // stat mtime 就是进程创建时刻
+            } else {
+                long ticks = parts.length > 2 ? Long.parseLong(parts[2]) : 0L;
+                double up = parts.length > 3 ? Double.parseDouble(parts[3]) : 0d;
+                long bootWall = nowWall - (long) (up * 1000d);
+                procStart = bootWall + ticks * 10L;   // CLK_TCK=100
+            }
+        } catch (Throwable ignored) {
+        }
+        boolean stale = procStart > 0L && procStart + 5_000L < apkUpd;
+        if (!stale) {
+            sp.edit().putInt("heal_vc_" + pkg, vc).apply();
+            emitProbe(System.currentTimeMillis() + " [a11y] SELFHEAL pkg=" + pkg
+                    + " fresh=1 pid=" + (parts.length > 0 ? parts[0] : "?")
+                    + " procStart=" + procStart + " apkUpd=" + apkUpd + "\n");
+            return;
+        }
+        // 旧进程里跑的是上一版 dex，只能杀掉重开才能注入新代码；提前提示一下，避免用户以为闪退。
+        try {
+            handler.post(() -> Toast.makeText(getApplicationContext(),
+                    "防烧屏已更新，正在重启该应用以加载新规则", Toast.LENGTH_SHORT).show());
+        } catch (Throwable ignored) {
+        }
+        boolean ok = ConfStore.execSu("am force-stop " + pkg);
+        emitProbe(System.currentTimeMillis() + " [a11y] SELFHEAL pkg=" + pkg
+                + " stale=1 pid=" + parts[0] + " procStart=" + procStart
+                + " apkUpd=" + apkUpd + " force-stop=" + (ok ? "ok" : "FAIL") + "\n");
+        if (ok) {
+            sp.edit().putInt("heal_vc_" + pkg, vc).apply();
+        }
     }
 
     // ---------- v3.2.16：无障碍探针（NDUMP） ----------
