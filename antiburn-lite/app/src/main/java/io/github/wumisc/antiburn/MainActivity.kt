@@ -1599,6 +1599,19 @@ private fun SaveBar(
     onUploadLog: () -> Unit,
 ) {
     // 自动保存可靠之后，「保存设置」「重新读取」就是多余负担 —— 用户不该需要记得点保存。
+    // v3.6.16：没有新动静 6 秒后，左侧状态字自动换成每日温馨提示；一有保存/重启/报错立刻切回状态。
+    var idleTip by remember { mutableStateOf(false) }
+    LaunchedEffect(status, restarting) {
+        idleTip = false
+        if (!restarting) {
+            delay(6000L)
+            idleTip = true
+        }
+    }
+    val keepStatus = status.startsWith("正在读取") || status.startsWith("保存失败")
+            || status.startsWith("未完全生效") || status.startsWith("重启失败")
+            || status.startsWith("上传失败") || status.startsWith("还没有日志")
+    val showingTip = idleTip && !restarting && !keepStatus
     Card(
         Modifier.fillMaxWidth().padding(top = 12.dp),
         shape = RoundedCornerShape(14.dp),
@@ -1612,10 +1625,10 @@ private fun SaveBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = status,
+                text = if (showingTip) "温馨提示：" + DailyTips.today() else status,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = 3,
                 modifier = Modifier.weight(1f),
             )
             TextButton(

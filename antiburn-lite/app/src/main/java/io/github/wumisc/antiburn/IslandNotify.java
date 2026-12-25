@@ -134,11 +134,7 @@ public final class IslandNotify {
      */
     static String param(String title, String content) {
         String t = safe(title, "防烧屏 · 运行中");
-        // v3.6.15：实况（超级岛 / 焦点通知）每天挂一条长辈口吻的温馨提示。
-        // 岛摘要只放得下 8 个字，DailyTips 每条都控制在 8 字内，整句上岛不截断；
-        // 保护状态仍留在普通通知正文里（见 GuardService.build）。
-        String status = safe(content, "像素微移守护中");
-        String c = safe(DailyTips.today(), status);
+        String c = safe(content, "像素微移守护中");
         // 岛摘要态只放得下 4 个字，正文摘要 8 个字 —— 与「安全出行」同口径
         String tag = ISLAND_TEXT.length() > 4 ? ISLAND_TEXT.substring(0, 4) : ISLAND_TEXT;
         String brief = c.length() > 8 ? c.substring(0, 8) : c;
