@@ -987,6 +987,15 @@ public final class DouyinHook {
                     XposedInit.diag("RIGHT-WIDE-FALLBACK x" + pool.size());
                 }
             }
+            // v3.6.17：右下角悬浮活动球 / 音乐唱片。真机 NDUMP（id 227）里抖音
+            // FrameLayout id=ssh 143x143 @ (1108,2252) 既不是竖排右列（正方形），
+            // 也不进底栏（中心 83.8% 屏高，未到 86% 门槛），四套收集器全漏。
+            List<View> rightFloats = collectRightBottomFloat(root);
+            for (View f : rightFloats) {
+                if (!rights.contains(f)) {
+                    rights.add(f);
+                }
+            }
             View t = scan(root, DouyinHook::scoreTop);
             List<View> bottoms = collectBottom(root);
             // v2.8.5：B站资源 id 锚点（反编译 tv.danmaku.bili 8.91.1 实证）。
@@ -1777,6 +1786,91 @@ public final class DouyinHook {
         for (int i = 0; i < g.getChildCount(); i++) {
             collectRightEdgeNode(g.getChildAt(i), views, scores, depth + 1);
         }
+    }
+
+    /**
+     * v3.6.17：右下角独立悬浮球 / 音乐唱片 / 活动入口兜底。
+     *
+     * <p>NDUMP id 227：抖音首页 FrameLayout id=ssh 143x143 @ (1108,2252)，
+     * 是正方形，scoreRight/scoreRightEdge 的「高 > 宽 1.2 倍」全不命中；
+     * 中心 y=2323（83.8% 屏高）又没到 bottom 收集器的 86% 线，结果整颗球常亮。
+     * 这里只收「右缘 72% 外 + 屏高 74%~90% 带内 + 近正方形（0.7~1.4）+ 小控件」
+     * 且不含视频画面的节点，走右侧开关 / 幽灵隐藏，点它照样能进活动页。</p>
+     */
+    private static List<View> collectRightBottomFloat(View root) {
+        List<View> out = new ArrayList<>();
+        if (root == null || forceShow) {
+            return out;
+        }
+        int w = screenW(root), h = screenH(root);
+        if (w <= 0 || h <= 0) {
+            return out;
+        }
+        collectRightBottomFloatNode(root, out, 0, w, h);
+        return out;
+    }
+
+    private static void collectRightBottomFloatNode(View v, List<View> out, int depth, int w, int h) {
+        if (v == null || depth > MAX_DEPTH || out.size() >= 2) {
+            return;
+        }
+        if (isOwnOverlay(v) || v.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        boolean hit = false;
+        try {
+            int vw = v.getWidth(), vh = v.getHeight();
+            if (vw > 0 && vh > 0
+                    && vw >= w * 0.055f && vw <= w * 0.17f
+                    && vh >= vw * 0.70f && vh <= vw * 1.40f
+                    && !isBottomNavBar(v) && !containsVideoSurface(v, 0)
+                    && (v.isClickable()
+                            || (v instanceof ViewGroup && (iconCount((ViewGroup) v) > 0
+                                    || (((ViewGroup) v).getChildCount() > 0 && hasClickableChild(v, 0)))))) {
+                int[] l = loc(v);
+                if (l != null) {
+                    int x1 = l[0] + vw, y1 = l[1] + vh;
+                    int cy = l[1] + vh / 2;
+                    if (l[0] >= w * 0.72f && x1 <= w + 2
+                            && l[1] >= h * 0.74f && y1 <= h * 0.90f
+                            && cy >= h * 0.76f && cy <= h * 0.88f) {
+                        out.add(v);
+                        hit = true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (hit || !(v instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup g = (ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            collectRightBottomFloatNode(g.getChildAt(i), out, depth + 1, w, h);
+            if (out.size() >= 2) {
+                return;
+            }
+        }
+    }
+
+    private static boolean hasClickableChild(View v, int depth) {
+        if (v == null || depth > 3 || !(v instanceof ViewGroup)) {
+            return false;
+        }
+        ViewGroup g = (ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if (c == null) {
+                continue;
+            }
+            if (c.isClickable() || c.hasOnClickListeners()) {
+                return true;
+            }
+            if (hasClickableChild(c, depth + 1)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 贴右缘竖列：靠右(>0.78宽) + 竖排 + 含图标 + 小尺寸，不限子项数 */
@@ -3190,8 +3284,10 @@ public final class DouyinHook {
             if (isDrama) {
                 hideDramaRecoBar(lastRoot);
             }
-            // v3.4.20：抖音顶部频道标签行（推荐 / 关注 / 精选 / 同城）单独补遮
-            if (isVideoApp && !isDrama) {
+            // v3.6.17：顶部频道标签行补遮对抖音 / 快手 / B站 生效，红果走自己的推荐条。
+            // 旧条件是 isVideoApp && !isDrama，而 isVideoApp 只代表快手/B站，
+            // 把注释里要修的抖音整个挡在门外（id 227 顶部 n 行标签因此无兜底）。
+            if (!isDrama) {
                 hideDyTopTabs(lastRoot);
             }
         } else if (topBar != null) {
