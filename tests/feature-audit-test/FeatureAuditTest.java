@@ -2064,8 +2064,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 213
-                    && "3.6.14".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 214
+                    && "3.6.15".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2142,8 +2142,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 213
-                    && "3.6.14".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 214
+                    && "3.6.15".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2181,8 +2181,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 213
-                    && "3.6.14".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 214
+                    && "3.6.15".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2224,8 +2224,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 213
-                    && "3.6.14".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 214
+                    && "3.6.15".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2301,8 +2301,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 213
-                    && "3.6.14".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 214
+                    && "3.6.15".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2346,8 +2346,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 213
-                    && "3.6.14".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 214
+                    && "3.6.15".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2615,7 +2615,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 213 && "3.6.14".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 214 && "3.6.15".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -4010,8 +4010,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 213
-                    && "3.6.14".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 214
+                    && "3.6.15".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6486,6 +6486,45 @@ public class FeatureAuditTest {
                     "T-126-A12 写盘与差分两处都覆盖 day_off，改设置能真正落盘", "");
             check(ui126.contains("\"护眼暖色滤镜\"") && ui126.contains("\"白天恢复原样\""),
                     "T-126-A13 界面有两个入口：滤镜开关 + 白天恢复", "");
+        }
+
+        // ---------- T-137 v3.6.15 实况（超级岛/焦点通知）每日温馨提示 ----------
+        System.out.println();
+        System.out.println("== T-137 实况每日温馨提示 ==");
+        {
+            String tips137 = read(dir.resolve("DailyTips.java"));
+            String guard137 = stripComments(read(dir.resolve("GuardService.java")));
+            String isl137 = stripComments(read(dir.resolve("IslandNotify.java")));
+            String body137 = slice(tips137, "static final String[] TIPS = {", "};");
+            java.util.regex.Matcher tm137 = java.util.regex.Pattern.compile("\"([^\"]+)\"").matcher(body137);
+            java.util.List<String> list137 = new java.util.ArrayList<>();
+            boolean lenOk137 = true;
+            while (tm137.find()) {
+                String one = tm137.group(1);
+                list137.add(one);
+                if (one.length() > 8) lenOk137 = false;
+            }
+            java.util.Set<String> uniq137 = new java.util.HashSet<>(list137);
+            check(list137.size() >= 70 && uniq137.size() == list137.size() && lenOk137,
+                    "T-137-A1 每日提示 " + list137.size() + " 条、互不重复、每条 ≤8 字（超级岛摘要整句显示不截断）", "");
+            boolean rotOk137 = true;
+            java.util.Set<Integer> seen137 = new java.util.HashSet<>();
+            for (int d = 0; d < list137.size(); d++) {
+                int idx = (int) Math.floorMod((long) (20261225 + d), (long) list137.size());
+                seen137.add(idx);
+                if (d > 0 && list137.get(idx).equals(list137.get((int) Math.floorMod((long) (20261224 + d), (long) list137.size())))) {
+                    rotOk137 = false;
+                }
+            }
+            check(tips137.contains("LocalDate.now().toEpochDay()") && tips137.contains("Math.floorMod(epochDay")
+                            && seen137.size() == list137.size() && rotOk137,
+                    "T-137-A2 按本地日期 epochDay 取模轮换：同日固定、次日必换、一轮不重复", "");
+            check(isl137.contains("DailyTips.today()") && isl137.contains("String brief = c.length() > 8"),
+                    "T-137-A3 超级岛/焦点通知卡片正文改用每日提示，摘要仍限 8 字", "");
+            check(guard137.contains("BigTextStyle") && guard137.contains("今日温馨提示：\" + DailyTips.today()"),
+                    "T-137-A4 展开常驻通知时在保护状态下方补今日温馨提示，保护状态不丢", "");
+            check(guard137.contains("DailyTips.millisUntilNextDay()"),
+                    "T-137-A5 通知刷新取「3 小时」与「离本地零点」较小值，零点后及时换句", "");
         }
 
         System.out.println();

@@ -140,7 +140,9 @@ public final class GuardService extends Service {
                 post();
             } catch (Throwable ignored) {
             }
-            handler.postDelayed(this, REFRESH_MS);
+            // v3.6.15：零点后尽快换「今日温馨提示」，别等满 3 小时才换句。
+            long delay = Math.min(REFRESH_MS, DailyTips.millisUntilNextDay() + 1500L);
+            handler.postDelayed(this, Math.max(60_000L, delay));
         }
     };
 
@@ -395,6 +397,10 @@ public final class GuardService extends Service {
         String text = statusText(ctx);
         final String title = "防烧屏 · 运行中";
         Notification.Builder b = baseBuilder(ctx, smallIconRes(ctx), text);
+        // v3.6.15：展开通知时在保护状态下面补一条每日温馨提示；
+        // 超级岛/焦点通知卡片上的正文由 IslandNotify 换成同一条短句。
+        b.setStyle(new Notification.BigTextStyle()
+                .bigText(text + "\n今日温馨提示：" + DailyTips.today()));
         // 焦点通知的 extras 必须写在 build() 之后 —— kit 与 HyperIsland 都是
         // 「build 完再往 notification.extras 里塞」，Builder 阶段加的会被覆盖。
         Notification n = b.build();
