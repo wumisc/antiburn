@@ -105,6 +105,25 @@ public final class DouyinHook {
     private static final List<View> dyLiveTargetList = new ArrayList<>();   // P2 抖音直播间
     private static final List<View> ksFeedTargetList = new ArrayList<>();   // P3 快手普通刷视频
     private static final List<View> dramaTargetList = new ArrayList<>();    // P4 红果信息区 + 底部导航
+    // v3.6.18：红果海外/国内短剧页「语义 id」补遮台账。日志 230 的 NDUMP 里
+    // 标题栏 / 右侧互动列 / 底部选集条 / 顶部备案号条都带稳定 resource-id，
+    // 但通用几何在海外包上会漏收（甚至一个容器都收不到导致周期从未启动）。
+    private static final List<View> dramaTopChromeList = new ArrayList<>();
+    private static final List<View> dramaRightChromeList = new ArrayList<>();
+    private static final List<View> dramaBottomChromeList = new ArrayList<>();
+    private static final String[] DRAMA_TOP_CHROME_IDS = {
+            "iv_title_left_icon", "tv_title_text", "video_speed_layout",
+            "iv_title_right_icon", "tv_fullscreen", "publish_danmaku_view",
+            "series_record_number"
+    };
+    private static final String[] DRAMA_RIGHT_CHROME_IDS = {
+            "layout_follow", "comment_btn", "like_btn", "layout_collect", "layout_share",
+            "collect_btn", "share_btn", "tv_follow", "tv_like_count", "tv_comment_count"
+    };
+    private static final String[] DRAMA_BOTTOM_CHROME_IDS = {
+            "short_series_catalog_view", "immersive_layout", "type_tv", "update_tv",
+            "text_ai_usage_type"
+    };
     // THH slot 常量（禁止魔法值）
     /**
      * v3.0.36 稳定器：识别结果「记忆宽限期」。
@@ -1152,7 +1171,11 @@ public final class DouyinHook {
             }
             boolean any = !rightList.isEmpty() || topBar != null
                     || !bottomList.isEmpty() || rightTop != null || leftTop != null;
-            if (any && !started) {
+            // v3.6.18：周期必须无条件起步。旧版 any=false 就永不 startCycle，
+            // 结果是「几何没收到 → tick 不跑 → 语义 id 补遮也不跑」，日志 230 里
+            // 红果整小时 0 条 HOOK 正是这条链路。开关全关时 tick 自己 3 秒早退，
+            // 并每 30 秒补一条 HOOK（sw=）把「开关没开」与「规则失效」分开。
+            if (!started) {
                 startCycle();
             }
             // 确定性文件诊断：每次扫描把各区域识别结果写文件，供真机排查
@@ -2558,6 +2581,9 @@ public final class DouyinHook {
             releaseAll(dyLiveTargetList, null);
             releaseAll(ksFeedTargetList, null);
             releaseAll(dramaTargetList, null);
+            releaseAll(dramaTopChromeList, null);
+            releaseAll(dramaRightChromeList, null);
+            releaseAll(dramaBottomChromeList, null);
             releaseAll(liveTopList, null);
             releaseAll(liveBottomList, null);
             releaseAll(liveRightList, null);
@@ -2575,6 +2601,9 @@ public final class DouyinHook {
         dyLiveTargetList.clear();
         ksFeedTargetList.clear();
         dramaTargetList.clear();
+        dramaTopChromeList.clear();
+        dramaRightChromeList.clear();
+        dramaBottomChromeList.clear();
         liveTopList.clear();
         liveBottomList.clear();
         liveRightList.clear();
@@ -2683,9 +2712,10 @@ public final class DouyinHook {
             boolean c = isKuaishou && Config.enableKsCorner;
             sw = bit(master) + bit(r) + bit(t) + bit(b) + bit(c);
         } else if (isDrama) {
-            sw = bit(Config.enableStatus) + bit(Config.enableDramaTop) + bit(Config.enableDramaLike)
-                    + bit(Config.enableDramaRt) + bit(Config.enableDramaLt)
-                    + bit(Config.enableDramaSwipe);
+            // v3.6.18：补上底部位（旧日志永远看不到它开没开，正是红果「底栏没藏」的盲区）
+            sw = bit(Config.enableStatus) + bit(Config.enableDramaTop) + bit(Config.enableDramaBottom)
+                    + bit(Config.enableDramaLike) + bit(Config.enableDramaRt)
+                    + bit(Config.enableDramaLt) + bit(Config.enableDramaSwipe);
         } else {
             sw = bit(Config.enableStatus) + bit(Config.enableDouyinTop) + bit(Config.enableDouyinBottom)
                     + bit(Config.enableDouyinLike) + bit(Config.enableDouyinRt)
@@ -3002,6 +3032,10 @@ public final class DouyinHook {
                 showAll();
                 hidden = false;
             }
+            // v3.6.18：开关全关 / 总闸关也必须留低频诊断（hookDiag 自带 30s 判重）。
+            // 旧版这里直接静默 return，日志里既没有 HOOK 也没有 sw，无法判断
+            // 「红果开关一个都没开」还是「钩子没注入」。只在 tick 已起步后落。
+            hookDiag();
             scheduleCycle(3000);
             return;
         }
@@ -3392,6 +3426,13 @@ public final class DouyinHook {
         // 静音键的 2 个名额；四家统一调用，与区域开关无关。
         applyMute(lastRoot, videoKind());
         // v3.4.44：区域自检 —— 开关开着，却连续 3 轮一个容器都收不到，落一条 REGION MISS。
+        // v3.6.18：红果语义 id 补遮（标题栏 / 右侧互动列 / 底部选集条 / 备案号）。
+        // 只认 NDUMP 里实证的稳定 resource-id，并且要求视图当前与屏幕有交集，
+        // 屏外预加载页（x>1280、y<0、y>2772）一律不碰；全部走幽灵隐藏（alpha=0），
+        // 关注 / 评论 / 选集 / 倍数按钮仍然点得到。各自跟随对应区域开关。
+        if (isDrama) {
+            applyDramaChrome(dTop, dLike, dBot);
+        }
         // 这是「开关开了没反应」唯一的可诊断出口：B站 顶/底/角落解禁后若该版本没有对应容器，
         // 日志里能直接看到缺哪一段，而不是靠猜。每进程只落一条，不刷日志。
         if (Config.enableLog && !regionMissLogged) {
@@ -3588,6 +3629,90 @@ public final class DouyinHook {
      * 现在不满足对应区域门槛就恢复、不藏：内容区 / 画面 / 输入条
      * 绝不会被整块设成 INVISIBLE。隐藏集合是 v2.9.4 的严格子集 —— 只会少藏，不会多藏。</p>
      */
+    // ---------- v3.6.18：红果语义 id 补遮 ----------
+
+    private static void collectByIdsRec(View v, int id, List<View> out, int depth) {
+        if (v == null || depth > MAX_DEPTH || out.size() >= 24) {
+            return;
+        }
+        if (v.getId() == id) {
+            out.add(v);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount() && out.size() < 24; i++) {
+                collectByIdsRec(g.getChildAt(i), id, out, depth + 1);
+            }
+        }
+    }
+
+    private static boolean intersectsScreen(View v) {
+        if (v == null || v.getWidth() <= 0 || v.getHeight() <= 0) {
+            return false;
+        }
+        int[] l = loc(v);
+        if (l == null) {
+            return false;
+        }
+        int w = screenW(v);
+        int h = screenH(v);
+        if (w <= 0 || h <= 0) {
+            return false;
+        }
+        return l[0] + v.getWidth() > 0 && l[0] < w
+                && l[1] + v.getHeight() > 0 && l[1] < h;
+    }
+
+    private static boolean sameViewList(List<View> a, List<View> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.size(); i++) {
+            if (a.get(i) != b.get(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void applyDramaChromeList(String[] names, List<View> ledger, boolean on) {
+        List<View> next = new ArrayList<>();
+        View root = currentDecor != null ? currentDecor : lastRoot;
+        if (on && root != null) {
+            for (String name : names) {
+                int id = idOfName(root, name);
+                if (id == 0) {
+                    continue;
+                }
+                List<View> found = new ArrayList<>();
+                collectByIdsRec(root, id, found, 0);
+                for (View v : found) {
+                    // 屏外预加载页 / 隐藏副本不碰；只处理当前屏内可见的控件。
+                    if (intersectsScreen(v) && !isOwnOverlay(v) && !next.contains(v)) {
+                        next.add(v);
+                    }
+                }
+            }
+        }
+        if (!sameViewList(ledger, next)) {
+            releaseAll(ledger, next);
+            ledger.clear();
+            ledger.addAll(next);
+        }
+        // 每轮都对仍在屏内的目标重申 alpha=0：宿主重建 View 后原子视图换新，
+        // 上面 next 已换新；若宿主自行把 alpha 改回来，这里也能立即拉回。
+        for (View v : next) {
+            hideGhost(v);
+        }
+    }
+
+    /** 红果短剧语义 id 补遮：顶部标题/倍数/备案号、右侧互动列、底部选集条。 */
+    private static void applyDramaChrome(boolean topOn, boolean likeOn, boolean bottomOn) {
+        applyDramaChromeList(DRAMA_TOP_CHROME_IDS, dramaTopChromeList, topOn);
+        applyDramaChromeList(DRAMA_RIGHT_CHROME_IDS, dramaRightChromeList, likeOn);
+        applyDramaChromeList(DRAMA_BOTTOM_CHROME_IDS, dramaBottomChromeList, bottomOn);
+    }
+
     private static boolean hideLiveCandidate(View v, String what) {
         if (v == null || isOwnOverlay(v)) {
             return false;

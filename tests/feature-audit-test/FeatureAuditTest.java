@@ -2064,8 +2064,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 216
-                    && "3.6.17".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 217
+                    && "3.6.18".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2142,8 +2142,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 216
-                    && "3.6.17".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 217
+                    && "3.6.18".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2181,8 +2181,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 216
-                    && "3.6.17".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 217
+                    && "3.6.18".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2224,8 +2224,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 216
-                    && "3.6.17".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 217
+                    && "3.6.18".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2301,8 +2301,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 216
-                    && "3.6.17".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 217
+                    && "3.6.18".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2346,8 +2346,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 216
-                    && "3.6.17".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 217
+                    && "3.6.18".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2615,7 +2615,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 216 && "3.6.17".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 217 && "3.6.18".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3536,7 +3536,7 @@ public class FeatureAuditTest {
                     // v3.6.12 授权改动：MuteHit 候选池排序（MuteHit 不在 dyNorm 内）、
                     // 右缘兜底推广（collectRightIconsWideFiltered）、左下文字通用守卫。归一化基线重锁。
                     // v3.6.17 授权改动：抖音顶部标签补遮门修正（!isDrama）+ 右下角悬浮球收集器调用。归一化基线重锁。
-                    check("c8c8769a88b9d7197eeb405df475315381b81b162d30c30e7ef10154d4a033e8".equals(dyNormHash)
+                    check("1a0db9bda5c01e23f67b524d5068e030d40af1354c4c90943b368d5d22ac10b8".equals(dyNormHash)
                             && count(dyNorm, Pattern.quote("key.equals(lastHookSig)")) == 1
                             && count(dyNorm, Pattern.quote("lastHookSig = key;")) == 1
                             && fetchLines == 11
@@ -4013,8 +4013,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 216
-                    && "3.6.17".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 217
+                    && "3.6.18".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6555,6 +6555,33 @@ public class FeatureAuditTest {
                             && dy138.contains("v.isClickable()")
                             && dy138.contains("iconCount((ViewGroup) v) > 0"),
                     "T-138-A4 跳过自身悬浮球与非可见节点，只认可点/带图标控件", "");
+        }
+
+        // ---------- T-139 v3.6.18 红果海外语义 id 补遮 + 周期无条件启动 + 开关诊断 ----------
+        System.out.println();
+        System.out.println("== T-139 红果语义 id 补遮与周期/诊断修复 ==");
+        {
+            String dy139 = read(dir.resolve("DouyinHook.java"));
+            String act139 = read(dir.resolve("MainActivity.kt"));
+            check(dy139.contains("\"series_record_number\"")
+                            && dy139.contains("\"short_series_catalog_view\"")
+                            && dy139.contains("\"layout_follow\"")
+                            && dy139.contains("\"video_speed_layout\"")
+                            && dy139.contains("\"tv_title_text\""),
+                    "T-139-A1 红果 NDUMP 实证语义 id 全部入表（备案号/选集条/互动列/标题倍速）", "");
+            check(dy139.contains("applyDramaChromeList(DRAMA_TOP_CHROME_IDS, dramaTopChromeList, topOn)")
+                            && dy139.contains("applyDramaChromeList(DRAMA_RIGHT_CHROME_IDS, dramaRightChromeList, likeOn)")
+                            && dy139.contains("applyDramaChromeList(DRAMA_BOTTOM_CHROME_IDS, dramaBottomChromeList, bottomOn)")
+                            && dy139.contains("intersectsScreen(v) && !isOwnOverlay(v)")
+                            && dy139.contains("hideGhost(v);"),
+                    "T-139-A2 语义补遮按区域开关门控、只收屏内节点并走幽灵隐藏", "");
+            check(dy139.contains("if (!started) {\n                startCycle();\n            }")
+                            && !dy139.contains("if (any && !started)"),
+                    "T-139-A3 周期不再依赖几何 any：语义兜底/开关诊断链路可起步", "");
+            check(dy139.contains("bit(Config.enableDramaBottom)") && dy139.contains("hookDiag();\n            scheduleCycle(3000);"),
+                    "T-139-A4 红果 sw 日志补底部位位 + 开关全关也落 30s HOOK 诊断", "");
+            check(act139.contains("enableDramaTop = true, enableDramaBottom = true, enableDramaLike = true"),
+                    "T-139-A5「四个 App 全开」补上红果底栏开关", "");
         }
 
         System.out.println();

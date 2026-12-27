@@ -1266,7 +1266,7 @@ private fun BurnInProtectApp() {
                 enableDouyinTop = true, enableDouyinBottom = true,
                 enableDouyinLike = true, enableDouyinRt = true,
                 enableDouyinLt = true,
-                enableDramaTop = true, enableDramaLike = true,
+                enableDramaTop = true, enableDramaBottom = true, enableDramaLike = true,
                 enableDramaRt = true, enableDramaLt = true,
                 enableDramaSwipe = true,
                 enableKuaishou = true, enableKsRight = true,
