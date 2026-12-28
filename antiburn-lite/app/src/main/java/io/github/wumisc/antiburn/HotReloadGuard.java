@@ -45,6 +45,10 @@ final class HotReloadGuard {
         } catch (Throwable ignored) {
         }
         try {
+            BallShow.stopForReload();
+        } catch (Throwable ignored) {
+        }
+        try {
             XposedInit.stopForReload();
         } catch (Throwable ignored) {
         }

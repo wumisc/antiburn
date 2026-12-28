@@ -53,6 +53,7 @@ public final class Controller {
      * 用户一碰屏就前移，让「现在」落在显示段起点；见 {@link #onTouchWake()}。
      */
     private static volatile long phaseAnchor = 0L;
+    private static int lastBallState = BallShow.MODE_OFF;
     private static boolean started = false;
     /** 热重载退役标记：一旦置位，本轮 tick 与重排全部退出，绝不再抢新一代的活。 */
     private static volatile boolean retired = false;
@@ -1153,6 +1154,14 @@ public final class Controller {
         // v2.7.3：改为读内存缓存（后台线程刷新）。原实现每轮在主线程同步读三个路径的文件，
         // 任一 IO 阻塞都会拖慢甚至打断 tick —— 与「退出直播后彻底不工作」是同一类风险。
         boolean livePause = LivePause.readCached(top);
+        // v3.6.19：悬浮球「显」模式联动系统栏。只有状态栏、导航栏两个开关都开着才采纳；
+        // 任一关闭就完全忽略信号，不干扰另一侧原本的开关/相位逻辑。
+        int ballState = (Config.enableStatusBar && Config.enableNav)
+                ? BallShow.readCachedState(top) : BallShow.MODE_OFF;
+        boolean ballShow = ballState == BallShow.MODE_SHOW;
+        boolean ballResetHide = ballState == BallShow.MODE_HIDE_RESET
+                && lastBallState != BallShow.MODE_HIDE_RESET;
+        lastBallState = ballState;
         // v2.8：名单模式（白/黑/关闭）的解释权全部收进 shouldIntervene，
         // 这里不再出现 inWhitelist 这类把某一种模式写死的变量。
         boolean intervene = Config.shouldIntervene(top);
@@ -1169,7 +1178,7 @@ public final class Controller {
         String diagSig = top + "|" + Config.listMode + "|" + intervene + "|" + inList
                 + "|" + Config.enableStatus + Config.enableNav + Config.enableShift
                 + Config.enableStatusBar + "|" + Config.uiStyle + "|" + Config.lastRev
-                + "|" + livePause;
+                + "|" + livePause + "|" + ballState;
         // v3.2：**把易变字段从「变化签名」里摘出去**（原先签名里带着 hideDiag()）。
         //
         // hideDiag 里有 hidden / dimmed.size() / nv@alpha / zone ——
@@ -1242,6 +1251,10 @@ public final class Controller {
         long hideMs = Math.max(1, Config.hideSec) * 1000L;
         long showMs = Math.max(1, Config.showSec) * 1000L;
         // v3.6.5：可重锚相位（触摸后让开），语义与 DouyinHook.phasePos 完全一致。
+        // v3.6.19：刚点球「隐」→ 相位钉到隐藏段起点，当场压暗系统栏并与视频 App 同步重置。
+        if (ballResetHide) {
+            phaseAnchor = now;
+        }
         long pos = phasePos(now, hideMs, showMs);
         // v3.4.27：状态栏常隐。仍受「状态栏」总开关约束。
         // v3.4.33：不再短路 shouldHide —— 那是把导航栏一起拖下水的老写法（见下面的独立通道）。
@@ -1264,7 +1277,18 @@ public final class Controller {
         // 为什么不是 applyHide()：那个会把导航栏一起藏，岛悬浮在顶部时底部导航栏消失
         // 属于误伤；而且岛本身是 SystemUI 里的独立窗口，不在这条透明化链路里。
         boolean islandNow = islandActive(now);
-        if (shouldHide) {
+        if (ballShow) {
+            // v3.6.19：悬浮球点「显」→ 状态栏与导航栏一起恢复常亮，且本轮不跑常隐 / 岛隐藏；
+            // 点「隐」后信号立即撤销，下一轮恢复原来的相位隐藏。
+            if (hidden || statusChildrenHidden() || statusBarHeld || islandHid
+                    || (navView != null && navView.getAlpha() != 1f)) {
+                applyShow();
+            }
+            hidden = false;
+            statusBarHeld = false;
+            islandHid = false;
+            updateOverlay(top, false);
+        } else if (shouldHide) {
             islandHid = false;
             if (!hidden || cfgChanged) {
                 applyHide();
@@ -1298,7 +1322,7 @@ public final class Controller {
             lastNavAlways = navAlways;
             XposedInit.diagForce("NAV always=" + navAlways);
         }
-        if (navView != null && Config.enableNav) {
+        if (!ballShow && navView != null && Config.enableNav) {
             if (navAlways && navView.getAlpha() != 0f) {
                 setAlphaSafe(navView, 0f);
             } else if (!navAlways && !shouldHide && navView.getAlpha() == 0f) {
@@ -1311,12 +1335,12 @@ public final class Controller {
         // 真机表现就是「只要开了状态栏常隐，导航栏也永远不回来」。
         // 现在两个开关各管各的：状态栏常隐只管状态栏，导航栏常隐只管导航栏，
         // 没开常隐的那一侧继续老老实实跟着藏/显周期走。
-        if (alwaysHide) {
+        if (!ballShow && alwaysHide) {
             if (!statusBarHeld || cfgChanged) {
                 hideStatusKeepNotify();
                 statusBarHeld = true;
             }
-        } else if (statusBarHeld) {
+        } else if (!ballShow && statusBarHeld) {
             restoreStatusChildren();
             statusBarHeld = false;
         }

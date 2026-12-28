@@ -2569,6 +2569,7 @@ public final class DouyinHook {
         } catch (Throwable ignored) {
         }
         ballView = null;
+        BallShow.publish(selfPkg, false);
         // 把所有被隐藏 / 挪位过的控件还原，避免「热重载后界面缺一块」
         try {
             releaseAll(rightList, null);
@@ -2824,6 +2825,9 @@ public final class DouyinHook {
             Config.attach(currentDecor.getContext());
         }
         Config.reload();
+        // v3.6.19：把悬浮球「显」模式心跳给 SystemUI，让状态栏/导航栏一起亮出来；
+        // 是否采纳由 Controller 再按「状态栏+导航栏两个开关都开」门控。
+        BallShow.publish(selfPkg, forceShow && Config.enableBall);
         // v2.8.0：应用内分区隐藏此前是排障盲区 —— 所有状态只走受 enableLog 控制的
         // diag()（默认关），视频进程又常拿不到 su，导出的日志里连一条都没有。
         // 这里无条件落盘一条带「引擎/名单/开关/各区域命中数/隐藏相位」的快照，
@@ -6393,6 +6397,13 @@ public final class DouyinHook {
     private static void toggleForceShow() {
         forceShow = !forceShow;
         XposedInit.diagForce("BALL click pkg=" + selfPkg + " forceShow=" + forceShow);
+        if (forceShow && Config.enableBall) {
+            BallShow.publish(selfPkg, true);
+        } else if (Config.enableBall) {
+            BallShow.publishHideReset(selfPkg);
+        } else {
+            BallShow.publish(selfPkg, false);
+        }
         long hideMs = Math.max(1, Config.hideSec) * 1000L;
         if (forceShow) {
             showAll();   // 立即显示所有被隐藏控件
