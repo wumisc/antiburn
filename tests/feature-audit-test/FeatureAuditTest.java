@@ -545,9 +545,12 @@ public class FeatureAuditTest {
                 "T-12g 旧二级页路由已清理（不留进不去的死页面）", "");
         check(!main.contains("RoadmapCard("),
                 "T-12h 适配说明卡已删除（能力边界由各 App 页承接，不再摆一张唠叨卡）", "");
-        check(main.contains("GroupTitle(\"短视频应用\"") && main.contains("GroupTitle(\"共用细节（全局）\"")
+        // v3.7.0 设置精简：功能页不再平铺「共用细节（全局）」，标题栏/红点收进通用页高级设置。
+        check(main.contains("GroupTitle(\"短视频应用\"")
+                        && !main.contains("GroupTitle(\"共用细节（全局）\"")
+                        && main.contains("SlotRows(VideoSlots.SHARED")
                         && countLiteral(slotsUi, "RegionSlot(\"") >= 19,
-                "T-12i 功能页四入口 + 共用细节分组 + 槽位表齐全", "");
+                "T-12i 功能页四入口 + 全局细节收进通用高级设置 + 槽位表齐全", "");
         // v3.0.8：PendingProbeHint 的合规文案含「这条提示不提供开关」，属另一组件，
         // 旧的全文负向断言会误伤它。守卫意图是「说明卡不是占位」，故收紧到 RoadmapCard 函数体内。
         check(countLiteral(main, "onOpen(\"feat-douyin\"") == 1 && countLiteral(main, "onOpen(\"feat-drama\"") == 1
@@ -2064,8 +2067,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 220
-                    && "3.6.21".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 221
+                    && "3.7.0".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2142,8 +2145,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 220
-                    && "3.6.21".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 221
+                    && "3.7.0".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2181,8 +2184,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 220
-                    && "3.6.21".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 221
+                    && "3.7.0".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2224,8 +2227,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 220
-                    && "3.6.21".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 221
+                    && "3.7.0".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2301,8 +2304,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 220
-                    && "3.6.21".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 221
+                    && "3.7.0".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2346,8 +2349,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 220
-                    && "3.6.21".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 221
+                    && "3.7.0".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2615,7 +2618,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 220 && "3.6.21".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 221 && "3.7.0".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -4019,8 +4022,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 220
-                    && "3.6.21".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 221
+                    && "3.7.0".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -4231,8 +4234,11 @@ public class FeatureAuditTest {
             String all322 = slice(act322, "private fun HomeAllPage(", "// ---- v3.0.12 P2");
             check(!feat322.contains("OptionRow(\"诊断日志\""),
                     "T-62-A3c 诊断日志开关已不在功能页（FeaturesPage）", "");
-            check(all322.contains("OptionRow(\"诊断日志\""),
-                    "T-62-A3d 诊断日志开关位于首页 › 功能设置（HomeAllPage）", "");
+            // v3.7.0 设置精简：诊断/反馈合并成独立页，功能设置主页只留一个入口。
+            String diag322 = slice(act322, "private fun DiagnosticsPage(", "private fun FeaturesPage(");
+            check(all322.contains("onOpen(\"diag\")")
+                            && diag322.contains("OptionRow(\"诊断日志\""),
+                    "T-62-A3d 诊断日志开关位于首页 › 功能设置 › 诊断与反馈", "");
         }
 
         // ---------- T-63 v3.0.23 自检证据源改为双层，去掉「没加载模块」误判 ----------
@@ -6310,12 +6316,15 @@ public class FeatureAuditTest {
             check(idleBody.contains("Config.enableBallAutoHide") && idleBody.contains("setAlpha(0f)")
                             && idleBody.contains("ballIdleHidden = true"),
                     "T-132-A7 久置隐藏读开关且只管球本身透明度", "");
+            // v3.7.0 设置精简：不再单列「悬浮球 · 久置自动隐藏」开关，默认并入悬浮球引导开关。
             check(ui132.contains("val enableBallAutoHide: Boolean = true")
-                            && ui132.contains("悬浮球 · 久置自动隐藏")
+                            && ui132.contains("久置自动隐藏")
                             && ui132.contains("enableBallAutoHide = Bool(69, true)")
                             && ui132.contains("lines[\"enable_ball_auto_hide\"]")
-                            && ui132.contains("putB(\"enable_ball_auto_hide\""),
-                    "T-132-A8 通用 › 悬浮球新增「久置自动隐藏」开关并接入 Saver/写盘/差分", "");
+                            && ui132.contains("putB(\"enable_ball_auto_hide\"")
+                            && !ui132.contains("OptionRow(\"悬浮球 · 久置自动隐藏\"")
+                            && ui132.contains("copy(enableBall = on, enableBallAutoHide = on)"),
+                    "T-132-A8 通用 › 悬浮球合并久置自动隐藏（不再单列开关）并保留 Saver/写盘/差分", "");
             check(cs132.contains("enable_ball_auto_hide=1"),
                     "T-132-A9 默认配置含 enable_ball_auto_hide=1", "");
         }
@@ -6656,9 +6665,9 @@ public class FeatureAuditTest {
                             && act141.contains("touchBars = b(map[\"touch_bars\"], true),")
                             && act141.contains("lines[\"touch_bars\"] = if (s.touchBars) \"1\" else \"0\"")
                             && act141.contains("putB(\"touch_bars\", old.touchBars, new.touchBars)")
-                            && act141.contains("OptionRow(\"联动状态栏与导航栏\"")
-                            && act141.contains("enabled = state.touchGrace > 0,"),
-                    "T-141-A4 用户可选开关：touch_bars 默认开、配置解析/保存/差分齐备、设置页开关受总开关约束", "");
+                            && !act141.contains("OptionRow(\"联动状态栏与导航栏\"")
+                            && act141.contains("touchGrace = if (on) 5 else 0, touchBars = true"),
+                    "T-141-A4 用户可选开关：touch_bars 默认开、配置解析/保存/差分齐备、触摸唤醒默认联动系统栏", "");
         }
 
         // ---------- T-142 v3.6.21 播放页截图漏遮语义/几何补遮 ----------

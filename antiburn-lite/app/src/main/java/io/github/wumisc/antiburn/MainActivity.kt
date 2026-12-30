@@ -2780,9 +2780,9 @@ private fun HomeAllPage(
     var hideLauncher by remember { mutableStateOf(AppVisibilityStore.isHideLauncherIcon(context)) }
     var hideRecents by remember { mutableStateOf(AppVisibilityStore.isHideRecents(context)) }
     Column(Modifier.fillMaxWidth()) {
-        // v3.4.2：一列平铺改成四组。原来「引擎 / 注入 / 白名单 / 日志 / 反馈 / 隐身」
-        // 混在一列，用户找不到「日志和反馈是一件事」这种因果关系。
-        GroupTitle("引擎与界面")
+        // v3.7.0 设置精简：功能设置只保留三块 —— 运行方式、注入范围、诊断。
+        // 旧版本把诊断日志/反馈/权限说明全平铺在这里，用户找不到重点，统一收进独立「诊断与反馈」页。
+        GroupTitle("运行方式")
         // v3.1：运行方式 + 界面适配合并成一张一级卡片，两个功能都能直接调，不用点进二级页。
         // 运行方式的「详情」（root / LSPosed 检测、Hook 版本、重启系统界面）仍在二级页，
         // 从卡片右上角「详情 ›」进。
@@ -2795,7 +2795,7 @@ private fun HomeAllPage(
 
         Spacer(Modifier.height(10.dp))
 
-        GroupTitle("能力与拦截")
+        GroupTitle("应用与注入")
         val injNow = listOf("douyin", "drama", "kuaishou", "bilibili")
             .count { recentlyInjected(context, it) }
         ListRow("注入状态", "四个 App 注入情况 · 已注入 $injNow/4",
@@ -2804,20 +2804,9 @@ private fun HomeAllPage(
 
         Spacer(Modifier.height(10.dp))
 
-        // v3.4.2：诊断与反馈合成一组、紧邻排列 —— 先开日志再反馈，反馈才带得动现场。
-        GroupTitle("诊断与反馈")
-        // v3.2.39：诊断日志开关从功能页移到首页 › 功能设置（与上传授权 / 清日志同屏）。
-        OptionRow("诊断日志", "写 diag.log 排查，出问题请先打开它", checked = state.enableLog, dark = dark,
-            onCheckedChange = { on -> onStateChange { s -> s.copy(enableLog = on) } })
-
-        // v3.4.1：反馈入口。诊断日志只解决「我看不到现场」，用户说不清的问题还得靠一句话。
-        var showFeedback by remember { mutableStateOf(false) }
-        ListRow("反馈问题", "一句话描述现象，自动附上最近日志", { showFeedback = true }, dark)
-        if (showFeedback) {
-            FeedbackDialog(dark = dark, onDismiss = { showFeedback = false })
-        }
-
-        HintText("反馈会自动带上最近日志：出问题先把上面的诊断日志打开，比远程猜快得多。")
+        // v3.7.0：诊断相关入口合并成一页，主页不再堆开关、按钮和一大段解释。
+        ListRow("诊断与反馈", "诊断日志 · 反馈问题 · 上传授权与清空日志",
+            { onOpen("diag") }, dark)
 
         Spacer(Modifier.height(10.dp))
 
@@ -2830,7 +2819,6 @@ private fun HomeAllPage(
         val bothHidden = hideLauncher && hideRecents
         val partialHidden = hideLauncher != hideRecents
         // 低频且危险：点错要把图标找回来得靠 LSPosed 或 adb。默认折叠，展开后第一眼就是恢复说明。
-        GroupTitle("本应用")
         CollapsibleGroup(title = "本应用隐身", initiallyExpanded = false) {
         Card(
             Modifier.fillMaxWidth(),
@@ -3027,14 +3015,17 @@ private fun InjectStatusCard(dark: Boolean, onEnableAll: () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Text("注入状态", style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold, color = UiPalette.ink(dark))
-            Text("「未检测到」= 模块代码没进这个 App 进程。两种原因，处理方式不同：" +
-                "① LSPosed 里没勾它的作用域 —— 点下面「作用域自检」按提示勾选；" +
-                "② 已经勾了，但这个 App 的进程还是勾选之前启动的那个 —— 更新后模块会用 am kill 清后台，" +
-                "「am kill」不杀正在前台使用的 App，所以刷着视频更新的话，那个进程不会重来。" +
-                "请在最近任务里划掉该 App（或强行停止），再重新打开，不用重启手机。",
+            Text("未检测到：模块代码还没进这个 App 进程；点下方「作用域自检」按提示处理。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp))
+            // v3.7.0：长解释默认折叠，避免注入页第一眼就是一大段文字。
+            CollapsibleGroup(title = "为什么显示未检测到？", initiallyExpanded = false) {
+                HintText("「未检测到」= 模块代码没进这个 App 进程。两种原因，处理方式不同：① LSPosed 里没勾它的作用域 —— 点下面「作用域自检」按提示勾选；" +
+                        "② 已经勾了，但这个 App 的进程还是勾选之前启动的那个 —— 更新后模块会用 am kill 清后台，" +
+                        "「am kill」不杀正在前台使用的 App，所以刷着视频更新的话，那个进程不会重来。" +
+                        "请在最近任务里划掉该 App（或强行停止），再重新打开，不用重启手机。")
+            }
             // v3.0.24：实时判断（无障碍窗口事件优先，其次 LSPosed 注入回传），
             // 与常驻通知同源，避免两处各算一套。
             val fgPkg = ForegroundWatch.recentTarget(context)
@@ -3178,11 +3169,8 @@ private fun FeaturesPage(
         ListRow("B站", "视频页区域 · 已开启 ${VideoSlots.openCount(VideoSlots.BILIBILI, state)}/${VideoSlots.BILIBILI.size} 项",
             { onOpen("feat-bilibili") }, dark)
 
-        // 标题栏 / 红点在 Hook 里本来就是全局键，四个 App 共用一个开关，
-        // 所以只放在这一处，不在每个 App 页里各写一遍。
-        GroupTitle("共用细节（全局）")
-        SlotRows(VideoSlots.SHARED, state, onStateChange, dark, state.isOverlay,
-            masterOn = state.enableStatus)
+        // v3.7.0：原来这里还有一组「共用细节（全局）」标题栏/红点，和四条 App 入口挤在一起，
+        // 用户误以为每个 App 各有一套。它们已收进「通用 › 高级设置」的全局显示细节，默认折叠。
     }
     if (showCycleDialog) {
         CycleDialog(
@@ -3338,6 +3326,11 @@ private fun ScopePendingNotice(dark: Boolean, onSelfCheck: () -> Unit) {
     }
 }
 
+/**
+ * v3.7.0 设置精简：通用页只留「系统栏 / 悬浮球 / 护眼 / 触摸与静音」四块常用项，
+ * 冷门兼容项与全局红点收进默认折叠的「高级设置」。删掉旧版的自适应调整、应用推荐配置、
+ * 重复的作用域自检与底部大段说明，用户不用再在一屏二十多行里找开关。
+ */
 @Composable
 private fun GeneralFeaturePage(
     state: AbState,
@@ -3345,276 +3338,210 @@ private fun GeneralFeaturePage(
     dark: Boolean,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var scopeText by remember { mutableStateOf<String?>(null) }
-    // v3.2.38：上传日志同意状态，供「通用」页撤回 / 重新授权。
-    var uploadConsent by remember { mutableStateOf(LogUploader.hasConsent(context)) }
-    // v3.6.0：建议条点过就本地收起。只写 prefs 不会触发重组，用户会看到「点了还在」。
-    var sugGone by remember { mutableStateOf(false) }
-    // v3.6.0：自适应建议条。只露一行「现在夜里 / 系统是深色，要不要开深色跟随」，
-    // 不点就 24 小时不再出现；点「以后再说」等同一次明确的负反馈。
-    val suggestion = Adaptive.suggestion(context, state.eyeDarkFollow, state.adaptive)
-    if (suggestion != null && !sugGone && !Adaptive.muted(context)) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-        ) {
-            Text(suggestion.title, style = MaterialTheme.typography.titleSmall,
-                color = UiPalette.ink(dark), fontWeight = FontWeight.Bold)
-            Text(suggestion.desc, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp))
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        Adaptive.accept(context)
-                        sugGone = true
-                        onStateChange { s -> s.copy(eyeDarkFollow = true) }
-                    },
-                    label = { Text(suggestion.accept, style = MaterialTheme.typography.bodySmall) },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        Adaptive.dismiss(context)
-                        sugGone = true
-                    },
-                    label = { Text("以后再说", style = MaterialTheme.typography.bodySmall) },
-                )
-            }
-        }
+    val alwaysHideUsable = state.engine == ConfStore.ENGINE_LSPOSED
+    // v3.7.0：旧版允许单独关掉「久置自动隐藏」；该开关已并入悬浮球，进入通用页时统一迁移为开启。
+    LaunchedEffect(Unit) {
+        if (!state.enableBallAutoHide) onStateChange { it.copy(enableBallAutoHide = true) }
     }
-    GroupTitle("系统栏与通用")
+    val statusDetailOn = listOf(
+        state.statusBarAlwaysHide, state.statusClockOn, state.statusIconsOn,
+        state.statusNotifyHide, state.enableIslandLink, state.enableLyricLink,
+    ).count { it }
+
+    GroupTitle("系统栏")
     OptionRow("状态栏", "顶部图标周期性隐藏", checked = state.enableStatusBar, dark = dark,
         onCheckedChange = { on -> onStateChange { s -> s.copy(enableStatusBar = on) } })
-    // v3.4.27：常隐。放在「状态栏」正下方而不是形状/偏移那些实验项里 ——
-    // 它就是状态栏自己的第二种模式（周期 / 常隐），用户找它只会翻到这一行。
-    val alwaysHideUsable = state.engine == ConfStore.ENGINE_LSPOSED
-    OptionRow("状态栏常隐",
-        if (alwaysHideUsable)
-            "只影响状态栏：藏一次就一直透明，不再按周期回来；导航栏照旧按周期，想看时间下拉通知栏或关掉本项"
+    OptionRow("导航栏", "底部系统导航栏", checked = state.enableNav, dark = dark,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(enableNav = on) } })
+    CollapsibleGroup(title = "状态栏细节", openCount = statusDetailOn, initiallyExpanded = false) {
+        val alwaysHideDesc = if (alwaysHideUsable)
+            "藏一次就一直透明，不再按周期回来；想看时间下拉通知栏或关掉本项"
         else
-            "需 LSPosed 引擎：overlay 引擎是盖黑，常黑会连顶部通知一起挡住",
-        checked = state.statusBarAlwaysHide, dark = dark,
-        enabled = state.enableStatusBar && alwaysHideUsable,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(statusBarAlwaysHide = on) } })
-    // v3.0.20：状态栏细分为「左侧时间」与「右侧图标」两个独立开关。
-    // v3.5.9：深色跟随。放在状态栏各项之前 —— 它是「护眼」而不是「防烧屏」，
-    // 与下面那些周期隐藏不是同一类事。
+            "需 LSPosed 引擎：overlay 引擎是盖黑，常黑会连顶部通知一起挡住"
+        OptionRow("状态栏常隐", alwaysHideDesc,
+            checked = state.statusBarAlwaysHide, dark = dark,
+            enabled = state.enableStatusBar && alwaysHideUsable,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(statusBarAlwaysHide = on) } })
+        OptionRow("隐藏时间", "左侧时钟；关掉就只清右侧图标", checked = state.statusClockOn, dark = dark,
+            enabled = state.enableStatusBar,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(statusClockOn = on) } })
+        OptionRow("隐藏右侧图标",
+            "信号 / 网络 / 电量 / 网速，以及静音、勿扰、闹钟、耳机、蓝牙、定位等状态小图标",
+            checked = state.statusIconsOn, dark = dark,
+            enabled = state.enableStatusBar,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(statusIconsOn = on) } })
+        OptionRow("连通知图标一起隐藏",
+            "左侧第三方 App 的常驻图标也透明，只留正在弹出的横幅；关掉则照旧保留通知图标",
+            checked = state.statusNotifyHide, dark = dark,
+            enabled = state.enableStatusBar,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(statusNotifyHide = on) } })
+        OptionRow("超级岛联动",
+            "只在保护视频 App 期间占用超级岛；岛出现时隐藏状态栏静态图标（LSPosed 引擎）",
+            checked = state.enableIslandLink, dark = dark,
+            enabled = state.enableStatusBar,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(enableIslandLink = on) } })
+        OptionRow("系统级歌词联动",
+            "HyperLyric / SuperLyric 状态栏歌词不参与隐藏：防烧屏照常，歌词不被遮（LSPosed 引擎）",
+            checked = state.enableLyricLink, dark = dark,
+            enabled = state.enableStatusBar,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(enableLyricLink = on) } })
+    }
+
+    GroupTitle("悬浮球")
+    OptionRow("悬浮球 · 引导",
+        "点它全部显示被藏起的按钮；拖到屏幕最下方松手可收起；长按打开设置。" +
+                "约 15 秒不碰屏幕自动隐去（久置自动隐藏），触摸立即恢复。",
+        checked = state.enableBall, dark = dark,
+        onCheckedChange = { on ->
+            // v3.7.0 合并：原「悬浮球 · 久置自动隐藏」独立开关并入悬浮球。球也是亮像素，
+            // 开启悬浮球就默认按防烧屏目标久置隐藏，用户不必再理解两个开关的关系。
+            onStateChange { s -> s.copy(enableBall = on, enableBallAutoHide = on) }
+        })
+
+    GroupTitle("护眼")
     OptionRow("深色跟随（护眼）",
-        "系统是深色时，把白底 App 换成深色主题：文档、网页的白底变黑底，图片保持原色；" +
-                "系统切回浅色自动恢复。只对已勾进 LSPosed 作用域的 App 生效，" +
-                "没生效说明那个 App 没勾，或它把背景写死了",
+        "系统是深色时把白底 App 换成深色主题；系统切回浅色自动恢复。只对已勾进 LSPosed 作用域的 App 生效",
         checked = state.eyeDarkFollow, dark = dark,
         onCheckedChange = { on -> onStateChange { s -> s.copy(eyeDarkFollow = on) } })
-    // ===== v3.6.2：护眼暖色滤镜 =====
-    // 这是「偏色」的那一层，和上面「深色跟随」不是一件事：
-    // 深色跟随换的是 App 主题，要求 App 在 LSPosed 作用域内；
-    // 暖色滤镜叠的是屏幕像素，任何 App 都覆盖，包括系统设置和网页文档。
     OptionRow("护眼暖色滤镜",
-        "全屏叠一层低不透明的暖色，压掉屏幕里的蓝光峰值 —— 你会先看到整屏变暖，" +
-                "白底不那么刺眼，再根据自己的耐受度调强度。覆盖所有 App，" +
-                "不需要把 App 勾进作用域",
+        "全屏叠一层暖色压低蓝光，覆盖所有 App，不需要把 App 勾进作用域",
         checked = state.eyeWarm && state.eyeWarmStrength > 0, dark = dark,
         onCheckedChange = { on ->
             onStateChange { s ->
                 s.copy(eyeWarm = on, eyeWarmStrength = if (on && s.eyeWarmStrength <= 0) 30 else s.eyeWarmStrength)
             }
         })
-    IntChips(
-        listOf(0 to "关闭", 10 to "最轻", 20 to "轻", 30 to "中", 45 to "强", 60 to "最强"),
-        if (state.eyeWarm) state.eyeWarmStrength else 0,
-    ) { v ->
-        onStateChange { s -> s.copy(eyeWarmStrength = v, eyeWarm = v > 0) }
+    // v3.7.0：强度/色调/范围/白天恢复/样张全部收进默认折叠的调节区，只开关不改参数的用户不用看一屏 chips。
+    CollapsibleGroup(title = "暖色滤镜调节", initiallyExpanded = false) {
+        IntChips(
+            listOf(0 to "关闭", 10 to "最轻", 20 to "轻", 30 to "中", 45 to "强", 60 to "最强"),
+            if (state.eyeWarm) state.eyeWarmStrength else 0,
+        ) { v -> onStateChange { s -> s.copy(eyeWarmStrength = v, eyeWarm = v > 0) } }
+        Text("色调", style = MaterialTheme.typography.titleSmall,
+            color = UiPalette.ink(dark), fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 12.dp))
+        IntChips(listOf(0 to "暖黄", 1 to "琥珀", 2 to "偏绿"), state.eyeWarmTone) { v ->
+            onStateChange { s -> s.copy(eyeWarmTone = v) }
+        }
+        Text("作用范围", style = MaterialTheme.typography.titleSmall,
+            color = UiPalette.ink(dark), fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 12.dp))
+        IntChips(listOf(0 to "仅 4 个视频 App", 1 to "全部界面"), state.eyeWarmScope) { v ->
+            onStateChange { s -> s.copy(eyeWarmScope = v) }
+        }
+        OptionRow("白天恢复原样",
+            "系统浅色（白天）时自动撤掉暖色，切到深色再叠回来；默认一天到晚都偏色",
+            checked = state.eyeWarmDayOff, dark = dark,
+            enabled = state.eyeWarm,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(eyeWarmDayOff = on) } })
+        val warmGranted = EyeWarmOverlay.canDraw(context)
+        val scopeAppOnly = state.eyeWarmScope == 0
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(
+                if (scopeAppOnly || warmGranted) UiPalette.accent(dark) else UiPalette.warn(dark)))
+            Text(
+                when {
+                    scopeAppOnly -> "暖色只在这 4 个 App 里出现，退出即消失，不需要任何权限"
+                    warmGranted -> "暖色层已生效：所有界面都在同一层暖色下"
+                    else -> "暖色层未生效：缺「显示在其他应用上层」权限；开启护眼暖色滤镜并开启此项后才生效"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (scopeAppOnly || warmGranted) MaterialTheme.colorScheme.onSurfaceVariant
+                else UiPalette.warn(dark),
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        if (!scopeAppOnly && !warmGranted) {
+            FilledTonalButton(
+                onClick = { openOverlaySettings(context) },
+                modifier = Modifier.padding(top = 8.dp),
+            ) { Text("去授权「显示在其他应用上层」") }
+        }
+        // 左右样张：调强度/色调时直接对比，不用切到别的 App 反复猜。
+        val warmArgb = EyeWarmOverlay.previewColor(context)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            WarmSampleCard("原始", 0, dark, Modifier.weight(1f))
+            WarmSampleCard("护眼", warmArgb, dark, Modifier.weight(1f))
+        }
+        HintText("强度 30 ≈ 23% 不透明，觉得不够就往上调；截图同样会带上这层偏色。")
     }
-    Text("色调",
-        style = MaterialTheme.typography.titleSmall,
-        color = UiPalette.ink(dark), fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 12.dp))
-    IntChips(
-        listOf(0 to "暖黄", 1 to "琥珀", 2 to "偏绿"),
-        state.eyeWarmTone,
-    ) { v -> onStateChange { s -> s.copy(eyeWarmTone = v) } }
-    Text("作用范围",
-        style = MaterialTheme.typography.titleSmall,
-        color = UiPalette.ink(dark), fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 12.dp))
-    // v3.6.4：默认只在四个视频 App 里偏色 —— 暖色是宿主进程加进 DecorView 的一层，
-    // 跟着页面一起出现、一起销毁，不需要悬浮窗权限，也不会让相册/股票泛暖。
-    IntChips(
-        listOf(0 to "仅 4 个视频 App", 1 to "全部界面"),
-        state.eyeWarmScope,
-    ) { v -> onStateChange { s -> s.copy(eyeWarmScope = v) } }
-    OptionRow("白天恢复原样",
-        "打开后，系统是浅色（白天）时自动撤掉暖色，保持原本色准；切到深色（夜间）再叠回来。" +
-                "默认关：一天到晚都偏色，想按昼夜走就打开它",
-        checked = state.eyeWarmDayOff, dark = dark,
-        enabled = state.eyeWarm,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(eyeWarmDayOff = on) } })
-    // v3.6.3：这一层由本应用自己挂的全屏悬浮窗来画，不看引擎、不看作用域，
-    // 所以必须先给「显示在其他应用上层」，否则只在设置页样张里能预览。
-    val warmGranted = EyeWarmOverlay.canDraw(context)
-    val scopeAppOnly = state.eyeWarmScope == 0
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(
-                    if (scopeAppOnly || warmGranted) UiPalette.accent(dark) else UiPalette.warn(dark)
-                )
-        )
-        Text(
-            when {
-                scopeAppOnly -> "暖色只在这 4 个 App 里出现：抖音 / 快手 / 红果 / B站，退出即消失，不需要任何权限"
-                warmGranted -> "暖色层已生效：所有界面（含系统设置、网页电子书）都在同一层暖色下"
-                else -> "暖色层未生效：缺「显示在其他应用上层」权限，目前只在下面样张里预览"
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = if (scopeAppOnly || warmGranted) MaterialTheme.colorScheme.onSurfaceVariant
-            else UiPalette.warn(dark),
-            modifier = Modifier.padding(start = 8.dp),
-        )
-    }
-    if (!scopeAppOnly && !warmGranted) {
-        FilledTonalButton(
-            onClick = { openOverlaySettings(context) },
-            modifier = Modifier.padding(top = 8.dp),
-        ) { Text("去授权「显示在其他应用上层」") }
-    }
-    // 左右样张：左边原始、右边当前色调。调强度/色调时四只眼睛都能看出来，
-    // 不用切到别的 App 反复猜「到底变了没有」。
-    val warmArgb = EyeWarmOverlay.previewColor(context)
-    Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        WarmSampleCard("原始", 0, dark, Modifier.weight(1f))
-        WarmSampleCard("护眼", warmArgb, dark, Modifier.weight(1f))
-    }
-    HintText("样张只是让你先看清色调；真正的暖色层是本应用的全屏悬浮窗，铺在所有 App 之上，" +
-            "截图同样会带上这层偏色。强度 30 ≈ 23% 不透明，觉得不够就往上调。")
-    // ===== v3.6.0：护眼与操作节奏 =====
-    // 这一组解决的是「周期跟用户搭不上边」：藏的时间点不能由定时器决定，得由用户的手决定。
-    GroupTitle("护眼与操作节奏")
+
+    GroupTitle("触摸与静音")
     OptionRow("触摸唤醒",
         "手指一碰屏幕，4 个视频 App 里藏起来的东西立刻回来；松手 " + state.touchGrace +
-                " 秒后才重新藏。想看评论区、想分享时不会再「刚要点就没了」。" +
-                "设 0 即关闭，回到旧版纯周期",
+                " 秒后重新隐藏。设 0 即关闭，回到纯周期",
         checked = state.touchGrace > 0, dark = dark,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(touchGrace = if (on) 5 else 0) } })
+        onCheckedChange = { on ->
+            // v3.7.0 合并：触摸唤醒默认联动状态栏与导航栏，不再单列一个开关。
+            onStateChange { s -> s.copy(touchGrace = if (on) 5 else 0, touchBars = true) }
+        })
     IntChips(
         listOf(0 to "关闭", 3 to "3 秒", 5 to "5 秒", 8 to "8 秒", 15 to "15 秒"),
         state.touchGrace,
-    ) { v -> onStateChange { s -> s.copy(touchGrace = v) } }
-    OptionRow("联动状态栏与导航栏",
-        "在视频画面里触摸时，状态栏和导航栏也跟着唤醒；关掉后只有视频 App 内的控件响应触摸，" +
-                "系统栏仍按自己的周期隐藏 / 显示",
-        checked = state.touchBars, dark = dark,
-        enabled = state.touchGrace > 0,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(touchBars = on) } })
-    HintText("宽限期从最后一次触摸算起。滑动、点赞、开评论都算操作，期间一律显形。" +
-            "「联动状态栏与导航栏」打开后，摸视频画面也会把系统栏一起叫醒，关掉则互不影响。" +
-            "只对 LSPosed 引擎生效：无障碍（免 root）引擎是盖黑，触摸感知另做一套才算数。")
+    ) { v -> onStateChange { s -> s.copy(touchGrace = v, touchBars = true) } }
+    HintText("宽限期从最后一次触摸算起，滑动、点赞、开评论都算操作；触摸时状态栏和导航栏一起回来。")
     Text("静音键怎么处理",
         style = MaterialTheme.typography.titleSmall,
         color = UiPalette.ink(dark), fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 12.dp))
-    IntChips(
-        listOf(0 to "常藏", 1 to "常显", 2 to "静音时才显"),
-        state.muteMode,
-    ) { v -> onStateChange { s -> s.copy(muteMode = v) } }
-    HintText("四个视频 App 共用同一套判据（抖音 / 快手 / 红果 / B站 各自开关在「短视频」页）。" +
-            "「静音时才显」推荐：没静音时它只是个常亮的小图标，静音时才露出来让你点「取消静音」。")
-    OptionRow("自适应调整",
-        "按时间、系统深浅色和你的操作习惯给建议：首次使用给一套保守推荐，夜里提示开深色跟随；" +
-                "绝不擅自改动你已经手动设过的项。关掉后只剩你显式设的开关生效",
-        checked = state.adaptive, dark = dark,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(adaptive = on) } })
-    HintText("推荐配置只会打开这几项：状态栏、导航栏、深色跟随、抖音与快手的静音键，" +
-            "静音呈现设为「静音时才显」，触摸宽限 5 秒。其余区域开关一律不动。")
+    IntChips(listOf(0 to "常藏", 1 to "常显", 2 to "静音时才显"), state.muteMode) { v ->
+        onStateChange { s -> s.copy(muteMode = v) }
+    }
+    HintText("四个视频 App 共用同一套判据；「静音时才显」推荐：没静音时不占像素，静音时才露出来让你点取消静音。")
+
+    GroupTitle("高级设置")
+    CollapsibleGroup(title = "高级设置（一般不用改）", initiallyExpanded = false) {
+        HintText("下面是特殊机型的兜底项与四个 App 共用的显示细节，不确定就先别动。")
+        OptionRow("左上角圆点补遮",
+            "快手播放页左上藏不掉的小点，按位置+尺寸+近圆+红粉色直接透明；只藏这一个小方块，返回箭头不受影响",
+            checked = state.ksDotGuard, dark = dark,
+            enabled = alwaysHideUsable,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(ksDotGuard = on) } })
+        OptionRow("无障碍应用内遮盖", "免 root：周期遮盖抖音/红果/快手/B站固定区域（会短暂出现黑块）",
+            checked = state.enableAppOverlay, dark = dark,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(enableAppOverlay = on) } })
+        OptionRow("通知弹出时让开", "无障碍遮盖会盖住悬浮通知；开启后收到通知先撤掉顶部区 10 秒",
+            checked = state.enableA11yYieldNotify, dark = dark,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(enableA11yYieldNotify = on) } })
+        Text("全局显示细节（四个 App 共用）",
+            style = MaterialTheme.typography.titleSmall,
+            color = UiPalette.ink(dark), fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 12.dp))
+        SlotRows(VideoSlots.SHARED, state, onStateChange, dark, state.isOverlay,
+            masterOn = state.enableStatus)
+    }
+
+    HintText("App 内固定控件按周期真隐藏：藏 ${state.hideSec} 秒（像素不发光）→ 显示 ${state.showSec} 秒。" +
+            "隐藏的是叠加在画面上的按钮/栏，不影响视频与弹幕本身。")
+}
+
+/**
+ * v3.7.0：诊断与反馈独立页。原散落在「功能设置」和「通用」页的诊断日志、反馈入口、
+ * 上传授权、清空日志、重建配置统一收在这里，主页不再一屏堆按钮和大段权限说明。
+ */
+@Composable
+private fun DiagnosticsPage(
+    state: AbState,
+    onStateChange: ((AbState) -> AbState) -> Unit,
+    dark: Boolean,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var uploadConsent by remember { mutableStateOf(LogUploader.hasConsent(context)) }
+    var showFeedback by remember { mutableStateOf(false) }
+
+    OptionRow("诊断日志", "写 diag.log 排查，出问题请先打开它", checked = state.enableLog, dark = dark,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(enableLog = on) } })
+    ListRow("反馈问题", "一句话描述现象，自动附上最近日志", { showFeedback = true }, dark)
+    if (showFeedback) {
+        FeedbackDialog(dark = dark, onDismiss = { showFeedback = false })
+    }
+    HintText("反馈会自动带上最近日志：出问题先把上面的诊断日志打开，比远程猜快得多。")
     Row(
         Modifier.fillMaxWidth().padding(top = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        FilterChip(
-            selected = false,
-            onClick = {
-                onStateChange { s ->
-                    s.copy(
-                        enableStatusBar = true,
-                        enableNav = true,
-                        eyeDarkFollow = true,
-                        enableDyMute = true,
-                        enableKsMute = true,
-                        muteMode = 2,
-                        touchGrace = 5,
-                        eyeWarm = true,
-                        eyeWarmStrength = 30,
-                    )
-                }
-            },
-            label = { Text("应用推荐配置", style = MaterialTheme.typography.bodySmall) },
-        )
-    }
-    OptionRow("隐藏时间", "左侧时钟；关掉就只清右侧图标", checked = state.statusClockOn, dark = dark,
-        enabled = state.enableStatusBar,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(statusClockOn = on) } })
-    OptionRow("隐藏右侧图标",
-        "信号 / 网络 / 电量 / 网速，以及静音、勿扰、闹钟、耳机、蓝牙、定位等状态小图标",
-        checked = state.statusIconsOn, dark = dark,
-        enabled = state.enableStatusBar,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(statusIconsOn = on) } })
-    // v3.5.4：通知图标（左侧第三方 App 的常驻图标）默认保留。HyperOS 上即便在系统设置里
-    // 关掉「显示通知图标」，常驻图标仍照旧常亮 —— 只能由模块自己清。
-    OptionRow("连通知图标一起隐藏",
-        "左侧第三方 App 的常驻图标也透明，只留正在弹出的横幅；关掉则照旧保留通知图标。" +
-                "装柔光玻璃类模块（HyperLight 等）时，玻璃背景层不受影响，仍是透明的只有图标",
-        checked = state.statusNotifyHide, dark = dark,
-        enabled = state.enableStatusBar,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(statusNotifyHide = on) } })
-    // v3.2.7：超级岛联动。HyperIsland 与原生岛都用小米焦点通知（miui.focus.*），
-    // 只认这个标志，不看包名 —— HyperIsland 升级 / 换实现都不用改这边。
-    OptionRow("超级岛联动",
-        "只在保护视频 App 期间占用超级岛，退出后 10 分钟自动收起；岛出现时隐藏状态栏静态图标（LSPosed 引擎）",
-        checked = state.enableIslandLink, dark = dark,
-        enabled = state.enableStatusBar,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(enableIslandLink = on) } })
-    // v3.2.8：系统级歌词联动。HyperLyric / SuperLyric 把歌词画在状态栏里，
-    // 逐叶透明会把歌词一起抹掉 —— 这里把整棵歌词子树豁免，静态图标照常隐藏。
-    OptionRow("系统级歌词联动",
-        "HyperLyric / SuperLyric 状态栏歌词不参与隐藏：防烧屏照常，歌词不被遮（LSPosed 引擎）",
-        checked = state.enableLyricLink, dark = dark,
-        enabled = state.enableStatusBar,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(enableLyricLink = on) } })
-    OptionRow("导航栏", "底部系统导航栏", checked = state.enableNav, dark = dark,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(enableNav = on) } })
-    // v3.4.30：与「状态栏常隐」左右对称，放在导航栏正下方。
-    OptionRow("导航栏常隐",
-        if (alwaysHideUsable)
-            "只影响导航栏：藏一次就一直透明，不再按周期回来；手势条永远不占那块像素，状态栏照旧按周期"
-        else
-            "需 LSPosed 引擎：overlay 引擎只盖黑，导航栏常黑会连带挡底栏手势",
-        checked = state.navBarAlwaysHide, dark = dark,
-        enabled = state.enableNav && alwaysHideUsable,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(navBarAlwaysHide = on) } })
-    // v3.4.32：快手左上那个粉红小圆点，每版换 id、白名单收不到，改为按形态兜底。
-    // 与「红点」总开关独立：那个管标准角标，这个只管「左上角长得像圆点」的野点。
-    OptionRow("左上角圆点补遮",
-        "快手播放页左上那个藏不掉的小点，按「位置+尺寸+近圆+红粉色」直接透明；" +
-            "只藏这一个小方块，返回箭头不受影响",
-        checked = state.ksDotGuard, dark = dark,
-        enabled = alwaysHideUsable,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(ksDotGuard = on) } })
-    // v3.2.38：诊断日志开关已上移到功能设置首页（HomeAllPage），此处不再重复。
-    // v3.2.7：升级不再沿用旧配置/旧日志，这里再给两颗手动入口。
-    Row(
-        Modifier.fillMaxWidth().padding(top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -3636,79 +3563,32 @@ private fun GeneralFeaturePage(
             Text(if (uploadConsent) "撤回上传授权" else "上传授权：关",
                 style = MaterialTheme.typography.labelMedium)
         }
-        TextButton(
+    }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedButton(
             onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) { ConfStore.clearLogs() }
                     Hints.show(context, "日志已清空，之后只写 v" + BuildConfig.VERSION_NAME, long = false)
                 }
             },
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
-        ) {
-            Text("清空日志", style = MaterialTheme.typography.labelMedium)
-        }
-        TextButton(
+        ) { Text("清空日志", style = MaterialTheme.typography.labelMedium) }
+        OutlinedButton(
             onClick = {
                 scope.launch {
                     val ok = withContext(Dispatchers.IO) { ConfStore.resetAll() }
-                    Hints.show(
-                        context,
-                        if (ok) "已重建默认配置，请重启系统界面" else "重建失败：root 不可用",
-                    )
+                    Hints.show(context, if (ok) "已重建默认配置，请重启系统界面" else "重建失败：root 不可用")
                 }
             },
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
-        ) {
-            Text("重建配置", style = MaterialTheme.typography.labelMedium)
-        }
+        ) { Text("重建配置", style = MaterialTheme.typography.labelMedium) }
     }
-    // v3.4.25：默认开。按钮藏没藏，用户没有别的途径能知道 —— 球就是那扇门。
-    OptionRow("悬浮球 · 引导", "点它全部显示被藏起的按钮；拖到屏幕最下方松手可收起（下次打开自动回来）；长按打开设置",
-        checked = state.enableBall, dark = dark,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(enableBall = on) } })
-    // v3.6.10：球本身也是固定不动的亮像素，长亮同样烧屏。开启后约 15 秒无触摸自动隐去，碰一下屏幕立刻回来。
-    OptionRow("悬浮球 · 久置自动隐藏", "约 15 秒不碰屏幕就自动隐去悬浮球（防烧屏），触摸屏幕立即恢复显示",
-        checked = state.enableBallAutoHide, dark = dark,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(enableBallAutoHide = on) } })
-    // v3.0.16：无障碍模式的应用内遮盖开关。仅 overlay 引擎生效，LSPosed 引擎不铺黑。
-    OptionRow("无障碍应用内遮盖", "免 root：周期遮盖抖音/红果/快手/B站固定区域（会短暂出现黑块）",
-        checked = state.enableAppOverlay, dark = dark,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(enableAppOverlay = on) } })
-    // v3.2.2：无障碍是「盖黑」，顶部黑块会挡住悬浮通知横幅。这条开关决定通知弹出时是否让开顶部区。
-    OptionRow("通知弹出时让开", "无障碍遮盖会盖住悬浮通知；开启后收到通知先撤掉顶部区 10 秒",
-        checked = state.enableA11yYieldNotify, dark = dark,
-        onCheckedChange = { on -> onStateChange { s -> s.copy(enableA11yYieldNotify = on) } })
-    HintText("App 内固定控件按周期真隐藏：藏 ${state.hideSec} 秒（像素不发光）→ 显示 ${state.showSec} 秒。隐藏的是叠加在画面上的按钮/栏，不影响视频与弹幕本身。")
-    HintText("隐藏期间这些控件不显示也不响应点击；需要操作时点悬浮球或等显示窗口。只在模块注入对应 App 进程时生效，首页「注入状态」可直接看有没有注入。")
-    HintText("各 App 的区域开关决定哪几块参与隐藏；四个都关时按「右侧按钮列 + 顶部标题 + 底部导航」三区执行。")
-    // v2.8.5：作用域自检入口。用户反馈「改什么都没反应」时，绝大多数情况是
-    // LSPosed 没给视频 App 勾作用域 —— 模块代码根本没进那个进程，
-    // 真隐藏 / 位置微移都不存在。以前只能靠导日志看 LSPDB 行猜，
-    // 现在点一下就把「哪几个 App 没勾」直接列出来，并给一个跳转管理器的按钮。
     PermNote(
-        "通知权限（POST_NOTIFICATIONS）只用于那条常驻运行提示，拒绝也不影响防烧屏本身；" +
-                "开机广播（RECEIVE_BOOT_COMPLETED）只用于开机后恢复配置镜像并提示你补授权，不等于自启动。",
+        "通知权限只用于常驻运行提示，拒绝也不影响防烧屏本身；开机广播只用于开机后恢复配置镜像并提示补授权，不等于自启动。",
         dark,
     )
-    ListRow("作用域自检", "查 LSPosed 是否给抖音 / 红果 / 快手 / B站 勾了作用域", {
-        scopeText = "正在读取 LSPosed 配置…"
-        scope.launch {
-            val text = withContext(Dispatchers.IO) {
-                runCatching { LspScope.diagnose(context) }
-                    .getOrElse { "读取失败：" + (it.message ?: it.javaClass.simpleName) }
-            }
-            scopeText = text
-            withContext(Dispatchers.IO) { ConfStore.logLine(LspScope.ensure(context)) }
-        }
-    }, dark, trailing = "›")
-    scopeText?.let { text ->
-        ScopeDialog(
-            text = text,
-            dark = dark,
-            onOpenLsposed = { openLsposedManager(context) },
-            onDismiss = { scopeText = null },
-        )
-    }
 }
 
 /** 槽位清单渲染：标题/说明/勾选状态全部来自 VideoSlots，四 App 共用同一份渲染逻辑。 */
@@ -4305,6 +4185,7 @@ private fun SubPageHost(
         PAGE_HOME_INJECT -> "注入状态"
         PAGE_HOME_LIST -> "白名单"
         PAGE_HOME_ALL -> "功能设置"
+        "diag" -> "诊断与反馈"
         "feat-general" -> "通用"
         "feat-douyin" -> "抖音"
         "feat-drama" -> "红果短剧"
@@ -4343,7 +4224,7 @@ private fun SubPageHost(
             Spacer(Modifier.height(14.dp))
             // v3.0.12：功能页与首页四入口二级页都经 onStateChange 即时保存，顶部给状态反馈；
             // 关于类页面不需要。home-* 加入后，改动即时保存提示正常（G7），既有 key 零回归（G8）。
-            if (page.startsWith("feat-") || page.startsWith("home-")) saveBar()
+            if (page.startsWith("feat-") || page.startsWith("home-") || page == "diag") saveBar()
             when (page) {
                 "thanks" -> ThanksPage(dark)
                 "donate" -> DonatePage(dark)
@@ -4371,6 +4252,7 @@ private fun SubPageHost(
                     onSelfCheck = onSelfCheck,
                     dark = dark,
                 )
+                "diag" -> DiagnosticsPage(state, onStateChange, dark)
                 "feat-general" -> GeneralFeaturePage(state, onStateChange, dark)
                 "feat-douyin" -> VideoAppPage("抖音", VideoSlots.DOUYIN,
                     state, onStateChange, dark)
