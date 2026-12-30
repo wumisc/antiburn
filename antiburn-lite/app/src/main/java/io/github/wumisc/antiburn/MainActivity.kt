@@ -2723,7 +2723,7 @@ private fun HomeTilePage(
         val injOn = injKeys.count { recentlyInjected(context, it) }
         val engine = if (state.isOverlay) "无障碍遮盖" else "LSPosed"
         val engOk = !state.isOverlay || state.enableAppOverlay
-        val healthOk = engOk && injOn >= 1 && state.enableLog
+        val healthOk = engOk && injOn >= 1
         StatusStrip(
             dark = dark,
             ok = healthOk,

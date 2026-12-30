@@ -3805,7 +3805,18 @@ public final class DouyinHook {
     private static void applyPlayerChrome(View root, VideoApps.Kind kind, boolean on) {
         List<View> next = new ArrayList<>();
         if (on && root != null && root.isAttachedToWindow() && root.isShown()) {
-            collectPlayerChrome(root, next, kind, 0);
+            int w = screenW(root);
+            int h = screenH(root);
+            collectPlayerChrome(root, next, kind, 0, w, h);
+            // v3.7.1：快手部分播放页控件（如顶部「全屏观看」胶囊）挂在独立
+            // PopupWindow 里，不在 Activity 的 DecorView 树上；只遍历 lastRoot
+            // 会漏掉它们，导致胶囊未被幽灵化、留在状态栏上方。这里把本进程
+            // 其它应用窗口的 root 也扫一遍（含 PopupWindow），坐标仍按主屏 w/h 判定。
+            for (View extra : appWindowRoots(root)) {
+                if (extra.isAttachedToWindow() && extra.isShown()) {
+                    collectPlayerChrome(extra, next, kind, 0, w, h);
+                }
+            }
         }
         if (!sameViewList(playerChromeList, next)) {
             releaseAll(playerChromeList, next);
@@ -3821,17 +3832,41 @@ public final class DouyinHook {
         }
     }
 
+    /** 本进程内除主 DecorView 外的其它 Window root（PopupWindow / Dialog 等）。 */
+    private static List<View> appWindowRoots(View mainRoot) {
+        List<View> out = new ArrayList<>();
+        try {
+            Class<?> cls = Class.forName("android.view.WindowManagerGlobal");
+            Object inst = XposedHelpers.callStaticMethod(cls, "getInstance");
+            Object raw = XposedHelpers.getObjectField(inst, "mViews");
+            if (raw instanceof List) {
+                List<?> snap = new ArrayList<>((List<?>) raw);
+                for (Object o : snap) {
+                    if (!(o instanceof View)) {
+                        continue;
+                    }
+                    View v = (View) o;
+                    if (v == mainRoot || v.getRootView() == mainRoot
+                            || isOwnOverlay(v) || !v.isAttachedToWindow() || !v.isShown()) {
+                        continue;
+                    }
+                    Context c = v.getContext();
+                    if (c != null && selfPkg.equals(c.getPackageName()) && !out.contains(v)) {
+                        out.add(v);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
     private static void collectPlayerChrome(View v, List<View> out,
-                                            VideoApps.Kind kind, int depth) {
-        if (v == null || depth > MAX_DEPTH || out.size() >= 16) {
+                                            VideoApps.Kind kind, int depth, int w, int h) {
+        if (v == null || depth > MAX_DEPTH || out.size() >= 24 || w <= 0 || h <= 0) {
             return;
         }
         if (v.getVisibility() == View.GONE || isOwnOverlay(v)) {
-            return;
-        }
-        int w = screenW(v);
-        int h = screenH(v);
-        if (w <= 0 || h <= 0) {
             return;
         }
         // 快手底部评论输入条：窄横条 + 输入控件/Compose/焦点，单独整条幽灵化。
@@ -3842,45 +3877,80 @@ public final class DouyinHook {
             }
             return;
         }
+        // 快手/抖音播放页的横向圆点页面指示器（如 5 个小圆点）：整组幽灵化。
+        if (v instanceof ViewGroup && isPageDots((ViewGroup) v, w, h)) {
+            addPlayerTarget(out, v);
+            return;
+        }
+        // 底部细进度条：抖音/快手/红果通用，放宽到允许 ViewGroup 多子节点。
+        if (isBottomProgressBar(v, w, h)) {
+            addPlayerTarget(out, v);
+            return;
+        }
+        String t = "";
+        boolean isLeaf = !(v instanceof ViewGroup);
         if (v instanceof TextView) {
-            String t = normText(((TextView) v).getText());
+            t = normText(((TextView) v).getText());
             String id = viewIdName(v);
             if (t.equals("全屏观看")
                     || (t.contains("全屏观看") && t.length() <= 8)) {
                 addPlayerTarget(out, climbChromeTarget(v, w, h, 0.48f, 0.12f));
             } else if (t.contains("去汽水听")) {
                 addPlayerTarget(out, climbBottomBand(v, w, h, 0.32f));
+            } else if (kind == VideoApps.Kind.KUAISHOU
+                    && (t.equals("合集") || (t.startsWith("合集") && t.length() <= 6))
+                    && bottomish(v, h)) {
+                // 快手播放页中下方的「合集 ^」小胶囊：文字外还有箭头兄弟节点，整颗胶囊藏。
+                addPlayerTarget(out, climbChromeTarget(v, w, h, 0.36f, 0.10f));
             } else if (kind == VideoApps.Kind.DRAMA
                     && ("tv_expand".equals(id) || "展开".equals(t))
                     && bottomish(v, h)) {
                 // 红果「展开」文字已 hide 后只剩右侧箭头；连同父行一起幽灵化。
-                addPlayerTarget(out, climbBottomBand(v, w, h, 0.16f));
+                addPlayerTarget(out, climbDramaExpandRow(v, w, h));
             } else if (kind == VideoApps.Kind.DRAMA
                     && ("text_ai_usage_type".equals(id)
                     || t.startsWith("作者声明") || t.contains("AI生成"))) {
                 // AI 声明行：文本被既有 DRAMA_BOTTOM_CHROME_IDS 只藏了 TextView，
                 // 左侧圆圈 (i) 图标是兄弟节点，必须整行一起 ghost。
                 addPlayerTarget(out, climbBottomBand(v, w, h, 0.12f));
-            } else if (isDanmakuToggleText(t) && isBottomLeftRoundButton(v, w, h)) {
+            } else if (isDanmakuToggleText(t) && isBottomLeftToggleZone(v, w, h)) {
+                // 抖音/快手的「弹」开关：叶子 TextView 可能很小，先按区域定位，
+                // 再爬到包裹它的近方圆父容器整块幽灵化。
                 addPlayerTarget(out, climbRoundButton(v, w, h));
             }
         }
         try {
             CharSequence cd = v.getContentDescription();
             String d = cd == null ? "" : normText(cd);
-            if (!d.isEmpty() && d.contains("搜索") && isBottomLeftIcon(v, w, h)) {
-                // 快手底部左下角的放大镜按钮（无文字、contentDescription=搜索）。
-                addPlayerTarget(out, climbChromeTarget(v, w, h, 0.22f, 0.12f));
+            if (!d.isEmpty()) {
+                if (d.contains("全屏观看")) {
+                    addPlayerTarget(out, climbChromeTarget(v, w, h, 0.48f, 0.12f));
+                } else if (d.contains("搜索") && isBottomLeftIcon(v, w, h)) {
+                    // 快手底部左下角的放大镜按钮（无文字、contentDescription=搜索）。
+                    addPlayerTarget(out, climbChromeTarget(v, w, h, 0.22f, 0.12f));
+                } else if ((d.contains("弹幕") || d.equals("弹")) && isBottomLeftToggleZone(v, w, h)) {
+                    addPlayerTarget(out, climbRoundButton(v, w, h));
+                }
             }
         } catch (Throwable ignored) {
         }
-        if (kind == VideoApps.Kind.KUAISHOU && isBottomProgressBar(v, w, h)) {
-            addPlayerTarget(out, v);
+        if (isLeaf) {
+            String id = viewIdName(v);
+            if (kind == VideoApps.Kind.DRAMA
+                    && (("right_icon".equals(id) && bottomish(v, h))
+                    || isDramaExpandArrowCandidate(v, w, h))) {
+                // 红果「展开」右侧箭头：id=right_icon 或右下角小箭头几何兜底。
+                addPlayerTarget(out, climbDramaExpandRow(v, w, h));
+            } else if (!(v instanceof TextView && isDanmakuToggleText(t))
+                    && isBottomTinyIcon(v, w, h)) {
+                // 抖音喇叭/小箭头、快手「!」等底部小图标：按几何兜底隐藏。
+                addPlayerTarget(out, v);
+            }
         }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) {
-                collectPlayerChrome(g.getChildAt(i), out, kind, depth + 1);
+                collectPlayerChrome(g.getChildAt(i), out, kind, depth + 1, w, h);
             }
         }
     }
@@ -3892,9 +3962,11 @@ public final class DouyinHook {
             return;
         }
         // 语义节点一旦被宿主撑成大块（例如「展开」TextView 高度异常），宁可不藏，
-        // 也不能把整页视频一起透明化。
-        int sw = screenW(t);
-        int sh = screenH(t);
+        // 也不能把整页视频一起透明化。这里用真实屏幕尺寸，PopupWindow 里的小窗
+        // root 宽高不能当屏幕尺寸用。
+        DisplayMetrics dm = t.getResources().getDisplayMetrics();
+        int sw = dm.widthPixels;
+        int sh = dm.heightPixels;
         if (sw > 0 && sh > 0 && t.getHeight() > sh * 0.35f && t.getWidth() > sw * 0.5f) {
             return;
         }
@@ -3984,13 +4056,11 @@ public final class DouyinHook {
         return t != null && t.length() >= 1 && t.length() <= 3 && t.startsWith("弹");
     }
 
-    private static boolean isBottomLeftRoundButton(View v, int w, int h) {
+    /** 底部左侧「弹」开关所在区域（不检查叶子自身尺寸，交给 climbRoundButton）。 */
+    private static boolean isBottomLeftToggleZone(View v, int w, int h) {
         int vw = v.getWidth();
         int vh = v.getHeight();
-        if (vw < w * 0.04f || vw > w * 0.16f || vh < h * 0.025f || vh > h * 0.16f) {
-            return false;
-        }
-        if (Math.abs(vw - vh) > w * 0.05f) {
+        if (vw <= 0 || vh <= 0) {
             return false;
         }
         int[] l = loc(v);
@@ -3999,7 +4069,121 @@ public final class DouyinHook {
         }
         float cx = l[0] + vw / 2f;
         float cy = l[1] + vh / 2f;
-        return cx < w * 0.30f && cy > h * 0.55f && cy < h * 0.92f;
+        return cx < w * 0.30f && cy > h * 0.55f && cy < h * 0.94f;
+    }
+
+    /** 红果底部右侧的「展开」箭头候选：排除右侧互动列(x>0.86w)与底部 tab。 */
+    private static boolean isDramaExpandArrowCandidate(View v, int w, int h) {
+        int vw = v.getWidth();
+        int vh = v.getHeight();
+        if (vw <= 0 || vh <= 0 || vw > w * 0.10f || vh > h * 0.08f) {
+            return false;
+        }
+        int[] l = loc(v);
+        if (l == null) {
+            return false;
+        }
+        float cx = l[0] + vw / 2f;
+        float cy = l[1] + vh / 2f;
+        return cx > w * 0.52f && cx < w * 0.84f && cy > h * 0.60f && cy < h * 0.92f;
+    }
+
+    /** 从红果「展开/箭头」往上找包住整条展开区的父容器，允许较高但限制宽度。 */
+    private static View climbDramaExpandRow(View v, int w, int h) {
+        View best = v;
+        View cur = v;
+        for (int i = 0; i < 4 && cur != null; i++) {
+            ViewParent vp = cur.getParent();
+            if (!(vp instanceof View)) {
+                break;
+            }
+            View p = (View) vp;
+            if (p.getWidth() <= 0 || p.getHeight() <= 0
+                    || p.getWidth() > w * 0.42f || p.getHeight() > h * 0.55f
+                    || containsVideoSurface(p, 0) || isOwnOverlay(p)) {
+                break;
+            }
+            int[] l = loc(p);
+            if (l == null || l[1] < h * 0.45f) {
+                break;
+            }
+            best = p;
+            cur = p;
+        }
+        return best;
+    }
+
+    /** 横向排列的 3~8 个小圆点/胶囊页面指示器（快手播放页中部底端）。 */
+    private static boolean isPageDots(ViewGroup g, int w, int h) {
+        int n = g.getChildCount();
+        if (n < 3 || n > 8) {
+            return false;
+        }
+        int gw = g.getWidth();
+        int gh = g.getHeight();
+        if (gw < w * 0.04f || gw > w * 0.30f || gh <= 0 || gh > h * 0.03f) {
+            return false;
+        }
+        int[] l = loc(g);
+        if (l == null) {
+            return false;
+        }
+        float cx = l[0] + gw / 2f;
+        float cy = l[1] + gh / 2f;
+        if (cx < w * 0.28f || cx > w * 0.72f || cy < h * 0.55f || cy > h * 0.92f) {
+            return false;
+        }
+        if (containsVideoSurface(g, 0)) {
+            return false;
+        }
+        int visible = 0;
+        for (int i = 0; i < n; i++) {
+            View c = g.getChildAt(i);
+            if (c == null || c.getVisibility() == View.GONE) {
+                continue;
+            }
+            visible++;
+            int cw = c.getWidth();
+            int ch = c.getHeight();
+            if (cw <= 0 || ch <= 0 || cw > w * 0.07f || ch > h * 0.022f) {
+                return false;
+            }
+            if (c instanceof TextView && normText(((TextView) c).getText()).length() > 1) {
+                return false;
+            }
+        }
+        return visible >= 3;
+    }
+
+    /** 底部小图标兜底：喇叭、小箭头、`!` 圆圈等（仅叶子，排除文字/数字和右侧互动列）。 */
+    private static boolean isBottomTinyIcon(View v, int w, int h) {
+        if (v instanceof ViewGroup) {
+            return false;
+        }
+        int vw = v.getWidth();
+        int vh = v.getHeight();
+        if (vw <= 0 || vh <= 0 || vw > w * 0.12f || vh > h * 0.055f) {
+            return false;
+        }
+        if (vw < w * 0.010f || vh < h * 0.0085f) {
+            return false;
+        }
+        int[] l = loc(v);
+        if (l == null) {
+            return false;
+        }
+        float cx = (l[0] + vw / 2f) / w;
+        float cy = (l[1] + vh / 2f) / h;
+        if (cy < 0.76f || cy > 0.96f || cx > 0.60f) {
+            return false;
+        }
+        if (v instanceof TextView) {
+            String t = normText(((TextView) v).getText());
+            if (t.isEmpty() || t.length() > 3 || t.matches("[0-9]+")) {
+                return false;
+            }
+        }
+        return !isOwnOverlay(v) && !containsVideoSurface(v, 0);
     }
 
     private static boolean isBottomLeftIcon(View v, int w, int h) {
@@ -4043,19 +4227,16 @@ public final class DouyinHook {
         if (v instanceof TextView) {
             return false;
         }
-        if (v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 2) {
-            return false;
-        }
         int vw = v.getWidth();
         int vh = v.getHeight();
-        if (vw < w * 0.45f || vh <= 0 || vh > h * 0.015f) {
+        if (vw < w * 0.45f || vh <= 0 || vh > h * 0.018f) {
             return false;
         }
         int[] l = loc(v);
         if (l == null) {
             return false;
         }
-        return l[1] > h * 0.78f && l[1] < h * 0.93f && !containsVideoSurface(v, 0);
+        return l[1] > h * 0.74f && l[1] < h * 0.94f && !containsVideoSurface(v, 0);
     }
 
     private static boolean hideLiveCandidate(View v, String what) {
@@ -4910,8 +5091,9 @@ public final class DouyinHook {
      */
     private static boolean tooBigToHide(View v) {
         try {
-            int sw = screenW(v);
-            int sh = screenH(v);
+            DisplayMetrics dm = v.getResources().getDisplayMetrics();
+            int sw = dm.widthPixels;
+            int sh = dm.heightPixels;
             if (sw <= 0 || sh <= 0) {
                 return false;
             }
