@@ -569,6 +569,10 @@ public final class DouyinHook {
             TouchWake.onTap = new Runnable() {
                 @Override
                 public void run() {
+                    // v3.6.20：摸视频画面时顺带通知 SystemUI 唤醒状态栏 / 导航栏。
+                    // 开关（touchGrace / touchBars）在 TouchSignal 内部判断，关掉就零广播。
+                    Context tc = currentDecor != null ? currentDecor.getContext() : null;
+                    TouchSignal.publish(tc, selfPkg);
                     onUserTouch();
                 }
             };
@@ -6420,6 +6424,10 @@ public final class DouyinHook {
             // ② 触摸重锚把相位钉在显示段起点 → 接下来 showSec 秒 tick 都不判隐藏。
             // clear() 抹掉这次触摸的宽限；锚点挪到隐藏段起点（pos=0）；立刻隐藏一轮。
             TouchWake.clear();
+            // v3.6.20：触摸唤醒现在会跨进程叫醒系统栏；点「隐」这一下同样是一次触摸，
+            // 必须显式广播一次重置，让 SystemUI 当场清宽限、与 App 同步进入隐藏段。
+            TouchSignal.publishHideReset(currentDecor != null ? currentDecor.getContext() : null,
+                    selfPkg);
             phaseAnchor = SystemClock.elapsedRealtime();
             hidden = true;
             hideEnabled();

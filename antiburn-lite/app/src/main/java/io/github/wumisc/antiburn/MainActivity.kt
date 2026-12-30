@@ -314,6 +314,11 @@ data class AbState(
      * 0 = 关闭交互感知，回到旧版纯周期。
      */
     val touchGrace: Int = 5,
+    /**
+     * v3.6.20：触摸唤醒是否联动状态栏 / 导航栏（视频画面里摸一下也唤醒系统栏）。
+     * 缺键按 true，老用户升级后触摸唤醒保持完整形态。
+     */
+    val touchBars: Boolean = true,
     /** v3.6.0：自适应调整总开关。关掉后不再按使用习惯提示/套用推荐配置。 */
     val adaptive: Boolean = true,
     /** v3.6.2：护眼暖色滤镜开关（全屏叠一层暖色，压蓝光）。默认开。 */
@@ -412,6 +417,8 @@ private val AbStateSaver = listSaver(
             s.eyeWarm, s.eyeWarmStrength, s.eyeWarmTone, s.eyeWarmDayOff, s.eyeWarmScope,
             // v3.6.10：索引 69，悬浮球长时间不操作自动隐藏
             s.enableBallAutoHide,
+            // v3.6.20：索引 70，触摸唤醒联动状态栏 / 导航栏
+            s.touchBars,
         )
     },
     restore = { l: List<Any> ->
@@ -518,6 +525,8 @@ private val AbStateSaver = listSaver(
                 eyeWarmScope = Intv(68, 0).coerceIn(0, 1),
                 // v3.6.10：缺项默认开（防烧屏）
                 enableBallAutoHide = Bool(69, true),
+                // v3.6.20：索引 70，缺项默认开
+                touchBars = Bool(70, true),
             )
         }
     },
@@ -637,6 +646,7 @@ object AbConf {
             enableBiliMute = b(map["enable_bili_mute"]),
             muteMode = i(map["mute_mode"], 2).coerceIn(0, 2),
             touchGrace = i(map["touch_grace"], 5).coerceIn(0, 60),
+            touchBars = b(map["touch_bars"], true),
             adaptive = b(map["adaptive"], true),
             // v3.6.2：暖色滤镜。缺键按「开 / 30 / 暖黄 / 白天关」——
             // 老配置升级后立刻能看到偏色，而不是又一个「开了没反应」。
@@ -748,6 +758,7 @@ object AbConf {
         lines["enable_bili_mute"] = if (s.enableBiliMute) "1" else "0"
         lines["mute_mode"] = s.muteMode.coerceIn(0, 2).toString()
         lines["touch_grace"] = s.touchGrace.coerceIn(0, 60).toString()
+        lines["touch_bars"] = if (s.touchBars) "1" else "0"
         lines["adaptive"] = if (s.adaptive) "1" else "0"
         // v3.6.2：护眼暖色滤镜
         lines["eye_warm"] = if (s.eyeWarm) "1" else "0"
@@ -860,6 +871,8 @@ object AbConf {
         if (old.touchGrace.coerceIn(0, 60) != new.touchGrace.coerceIn(0, 60)) {
             m["touch_grace"] = new.touchGrace.coerceIn(0, 60).toString()
         }
+        // v3.6.20：触摸唤醒联动系统栏
+        putB("touch_bars", old.touchBars, new.touchBars)
         // v3.6.2：暖色滤镜四个键，与 save 字面量逐字对齐
         putB("eye_warm", old.eyeWarm, new.eyeWarm)
         putB("eye_warm_day_off", old.eyeWarmDayOff, new.eyeWarmDayOff)
@@ -3490,7 +3503,7 @@ private fun GeneralFeaturePage(
     // 这一组解决的是「周期跟用户搭不上边」：藏的时间点不能由定时器决定，得由用户的手决定。
     GroupTitle("护眼与操作节奏")
     OptionRow("触摸唤醒",
-        "手指一碰屏幕，所有藏起来的东西立刻回来；松手 " + state.touchGrace +
+        "手指一碰屏幕，4 个视频 App 里藏起来的东西立刻回来；松手 " + state.touchGrace +
                 " 秒后才重新藏。想看评论区、想分享时不会再「刚要点就没了」。" +
                 "设 0 即关闭，回到旧版纯周期",
         checked = state.touchGrace > 0, dark = dark,
@@ -3499,7 +3512,14 @@ private fun GeneralFeaturePage(
         listOf(0 to "关闭", 3 to "3 秒", 5 to "5 秒", 8 to "8 秒", 15 to "15 秒"),
         state.touchGrace,
     ) { v -> onStateChange { s -> s.copy(touchGrace = v) } }
+    OptionRow("联动状态栏与导航栏",
+        "在视频画面里触摸时，状态栏和导航栏也跟着唤醒；关掉后只有视频 App 内的控件响应触摸，" +
+                "系统栏仍按自己的周期隐藏 / 显示",
+        checked = state.touchBars, dark = dark,
+        enabled = state.touchGrace > 0,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(touchBars = on) } })
     HintText("宽限期从最后一次触摸算起。滑动、点赞、开评论都算操作，期间一律显形。" +
+            "「联动状态栏与导航栏」打开后，摸视频画面也会把系统栏一起叫醒，关掉则互不影响。" +
             "只对 LSPosed 引擎生效：无障碍（免 root）引擎是盖黑，触摸感知另做一套才算数。")
     Text("静音键怎么处理",
         style = MaterialTheme.typography.titleSmall,

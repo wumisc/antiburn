@@ -2064,8 +2064,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 218
-                    && "3.6.19".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 219
+                    && "3.6.20".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2142,8 +2142,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 218
-                    && "3.6.19".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 219
+                    && "3.6.20".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2181,8 +2181,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 218
-                    && "3.6.19".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 219
+                    && "3.6.20".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2224,8 +2224,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 218
-                    && "3.6.19".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 219
+                    && "3.6.20".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2301,8 +2301,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 218
-                    && "3.6.19".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 219
+                    && "3.6.20".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2346,8 +2346,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 218
-                    && "3.6.19".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 219
+                    && "3.6.20".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2615,7 +2615,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 218 && "3.6.19".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 219 && "3.6.20".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -2999,9 +2999,10 @@ public class FeatureAuditTest {
             //   （适配 HyperLight 柔光玻璃，斑纹不透明），679→794 行。
             // v3.6.5 重锁：段[0]（hideMs 锚点 → if (shouldHide)）内 tick 的相位计算
             //   改为 phasePos(now, hideMs, showMs)（触摸可重锚，见 T-125-A5），23→24 行。
-            int[] a2Lines = {39, 24, 23, 23, 11, 794, 42};
+            // v3.6.20 重锁：段[0] 含触摸唤醒宽限 touchHolding / 点球隐清宽限 forceShowBars（24→48 行）。
+            int[] a2Lines = {48, 24, 23, 23, 11, 794, 42};
             String[] a2Sha = {
-                    "0b25703715e1317a4c7c4d83dadc3c401acfb75a3b368c4b365e8989140705a0",
+                    "324049c0444f06ff1cc421d2506437f52eca80c8235187633d2efea3599ab76c",
                     "6bcbfde0d4bcfcded6c634baf396f96721d75da8b700523d02b5f9f88d9ce099",
                     "3effc07f0ebca68663dbd95766e0a3d11baf1d57b18efd064becaf1311f1fd7f",
                     "a8a3c21d8ec069e7d778a2e3e18682c9b4a68f25945bdb80452ebf823f138d35",
@@ -3536,7 +3537,8 @@ public class FeatureAuditTest {
                     // v3.6.12 授权改动：MuteHit 候选池排序（MuteHit 不在 dyNorm 内）、
                     // 右缘兜底推广（collectRightIconsWideFiltered）、左下文字通用守卫。归一化基线重锁。
                     // v3.6.17 授权改动：抖音顶部标签补遮门修正（!isDrama）+ 右下角悬浮球收集器调用。归一化基线重锁。
-                    check("c56bb5e32d7c83ffdb55d0e51a52e31759f647896ae8d0414d85b7521bb359dd".equals(dyNormHash)
+                    // v3.6.20 授权改动：视频画面触摸经 TouchSignal 广播联动系统栏 + 点球隐广播重置。
+                    check("4db0004bfbf40ee24a1f756236933f0da010c8d8986c7fcd98a1cf568733f48c".equals(dyNormHash)
                             && count(dyNorm, Pattern.quote("key.equals(lastHookSig)")) == 1
                             && count(dyNorm, Pattern.quote("lastHookSig = key;")) == 1
                             && fetchLines == 11
@@ -3728,8 +3730,9 @@ public class FeatureAuditTest {
                     // v3.2.9：f4 关键节点否决（aw getWidth / isKeyStaticIcon / f4key）+ 歌词父链反查，基线重锁
                     // v3.4.27 授权改动：状态栏常隐相位短路（lastAlwaysHide + alwaysHide 三行），基线重锁
                     // v3.5.9 授权改动：Config 新增 eye_dark_follow（深色跟随开关）+ 解析分支，基线重锁
-                    {"Controller.java", "5fcc71188b9ca22f9d70500f2fabf977e5aa75c461a4cf49fce2d8c35d830c0c"},
-                    {"Config.java", "2843b8994e167b2ac5fe56e078ba1334acd57c0383c1cc3044a899f2dd8da6ff"},
+                    // v3.6.20 授权改动：Controller 触摸唤醒宽限/广播接收；Config 新增 touch_bars，基线重锁
+                    {"Controller.java", "fd60c76c47150d9a9796bc33cdb554b9926fc15389a309a696c11123aef411d2"},
+                    {"Config.java", "de0253c5d3815f1c7e4e13d493df2e58ff360aec3200aaa212f6aa0f5a1ef6e4"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3900,7 +3903,8 @@ public class FeatureAuditTest {
 
             // G8 · 越界哈希零改（G8a 冻结 8 文件）+ 授权/无障碍文件基线（实测值，待主理人复核锁定）
             String[][] p1Frozen = {
-                    {"Config.java",      "2843b8994e167b2ac5fe56e078ba1334acd57c0383c1cc3044a899f2dd8da6ff"},
+                    // v3.6.20 授权改动：新增 touch_bars（触摸唤醒联动系统栏），基线重锁
+                    {"Config.java",      "de0253c5d3815f1c7e4e13d493df2e58ff360aec3200aaa212f6aa0f5a1ef6e4"},
                     // v3.0.16 授权改动：enable_app_overlay 默认 1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3937,7 +3941,8 @@ public class FeatureAuditTest {
             // G8b：授权文件修复后基线（v3.0.14 偏移推进修复后实测，已按 sha256sum 重采；v3.0.30 三班倒重锁）
             // 注意：必须读原始文件（含注释），与 sha256sum 采集口径一致，不能用 stripComments 后的串。
             // v3.5.4 重锁：Controller 含「连通知图标一起隐藏」+ 状态小图标判据 + SBTREE 快照
-            boolean authZero = "5fcc71188b9ca22f9d70500f2fabf977e5aa75c461a4cf49fce2d8c35d830c0c"
+            // v3.6.20 重锁：Controller 含触摸唤醒跨进程广播接收与 touchGrace 宽限对齐
+            boolean authZero = "fd60c76c47150d9a9796bc33cdb554b9926fc15389a309a696c11123aef411d2"
                             .equals(sha256(read(dir.resolve("Controller.java"))))
                     && "9d88de2b3ede1f7a1b4bd2ff66cbbe462676de68700098ec27a63838baf996fa"
                             .equals(sha256(read(dir.resolve("PixelShift.java"))));
@@ -4013,8 +4018,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 218
-                    && "3.6.19".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 219
+                    && "3.6.20".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6594,12 +6599,14 @@ public class FeatureAuditTest {
             String hot140 = read(dir.resolve("HotReloadGuard.java"));
             check(ctrl140.contains("int ballState = (Config.enableStatusBar && Config.enableNav)")
                             && ctrl140.contains("? BallShow.readCachedState(top) : BallShow.MODE_OFF;")
-                            && ctrl140.contains("if (ballShow) {")
+                            && ctrl140.contains("boolean forceShowBars = ballShow || touchHolding;")
+                            && ctrl140.contains("if (forceShowBars) {")
                             && ctrl140.contains("applyShow();\n            }\n            hidden = false;")
-                            && ctrl140.contains("if (!ballShow && navView != null && Config.enableNav)")
-                            && ctrl140.contains("if (!ballShow && alwaysHide)")
-                            && ctrl140.contains("if (ballResetHide) {\n            phaseAnchor = now;\n        }"),
-                    "T-140-A1 双开关都开才采纳：显强制双栏常亮，隐重置相位当场隐藏，任一关即不干扰", "");
+                            && ctrl140.contains("if (!forceShowBars && navView != null && Config.enableNav)")
+                            && ctrl140.contains("if (!forceShowBars && alwaysHide)")
+                            && ctrl140.contains("if (ballResetHide) {\n            phaseAnchor = now;")
+                            && ctrl140.contains("touchHoldUntil = 0L;"),
+                    "T-140-A1 双开关都开才采纳：显/触摸强制双栏常亮，隐重置相位当场隐藏，任一关即不干扰", "");
             check(ball140.contains("return VideoApps.isTarget(pkg)") && ball140.contains("TTL_MS = 12000L")
                             && ball140.contains("HIDE_RESET_TTL_MS = 2500L")
                             && ball140.contains("MODE_HIDE_RESET") && ball140.contains("mode == MODE_HIDE_RESET ? -nowMs : 0L")
@@ -6610,6 +6617,47 @@ public class FeatureAuditTest {
                             && dy140.contains("BallShow.publish(selfPkg, false)")
                             && hot140.contains("BallShow.stopForReload()"),
                     "T-140-A3 视频进程 tick 心跳/点击即时发布/退役撤销 + 热重载收线程池", "");
+        }
+
+        // ---------- T-141 v3.6.20 触摸唤醒联动状态栏 / 导航栏（用户可选） ----------
+        System.out.println();
+        System.out.println("== T-141 触摸唤醒联动系统栏 ==");
+        {
+            String ctrl141 = read(dir.resolve("Controller.java"));
+            String dy141 = read(dir.resolve("DouyinHook.java"));
+            String sig141 = read(dir.resolve("TouchSignal.java"));
+            String cfg141 = read(dir.resolve("Config.java"));
+            String act141 = read(dir.resolve("MainActivity.kt"));
+            String hot141 = read(dir.resolve("HotReloadGuard.java"));
+            check(sig141.contains("ACTION = \"io.github.wumisc.antiburn.action.TOUCH_WAKE\"")
+                            && sig141.contains("i.setPackage(SYSTEMUI_PKG)")
+                            && sig141.contains("VideoApps.isTarget(pkg)")
+                            && sig141.contains("Config.touchGrace <= 0 || !Config.touchBars")
+                            && sig141.contains("KIND_HIDE_RESET")
+                            && sig141.contains("MIN_GAP_MS = 350L"),
+                    "T-141-A1 跨进程触摸信号：显式发给 SystemUI、四 App 白名单、受触摸开关/联动开关门控、350ms 节流", "");
+            check(dy141.contains("TouchSignal.publish(tc, selfPkg);")
+                            && dy141.contains("TouchSignal.publishHideReset(currentDecor != null ? currentDecor.getContext() : null,")
+                            && hot141.contains("TouchSignal.stopForReload()"),
+                    "T-141-A2 视频进程 onTap 发唤醒广播 + 点球隐发重置广播 + 热重载复位", "");
+            check(ctrl141.contains("c.registerReceiver(r, f, Context.RECEIVER_EXPORTED);")
+                            && ctrl141.contains("if (Config.touchGrace <= 0 || !Config.touchBars)")
+                            && ctrl141.contains("onTouchWake();")
+                            && ctrl141.contains("long until = SystemClock.elapsedRealtime() + grace * 1000L;")
+                            && ctrl141.contains("if (touchHolding) {")
+                            && ctrl141.contains("touchHoldUntil = 0L;")
+                            && ctrl141.contains("releaseTouchReceiver();"),
+                    "T-141-A3 SystemUI 接收广播：按开关门控唤醒、touchGrace 宽限与 App 对齐、点球隐清宽限、退役回收", "");
+            check(cfg141.contains("public static volatile boolean touchBars = true;")
+                            && cfg141.contains("case \"touch_bars\":            tbars = \"1\".equals(v); break;")
+                            && act141.contains("val touchBars: Boolean = true,")
+                            && act141.contains("touchBars = Bool(70, true),")
+                            && act141.contains("touchBars = b(map[\"touch_bars\"], true),")
+                            && act141.contains("lines[\"touch_bars\"] = if (s.touchBars) \"1\" else \"0\"")
+                            && act141.contains("putB(\"touch_bars\", old.touchBars, new.touchBars)")
+                            && act141.contains("OptionRow(\"联动状态栏与导航栏\"")
+                            && act141.contains("enabled = state.touchGrace > 0,"),
+                    "T-141-A4 用户可选开关：touch_bars 默认开、配置解析/保存/差分齐备、设置页开关受总开关约束", "");
         }
 
         System.out.println();

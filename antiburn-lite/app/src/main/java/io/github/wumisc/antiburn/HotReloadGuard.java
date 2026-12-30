@@ -49,6 +49,10 @@ final class HotReloadGuard {
         } catch (Throwable ignored) {
         }
         try {
+            TouchSignal.stopForReload();
+        } catch (Throwable ignored) {
+        }
+        try {
             XposedInit.stopForReload();
         } catch (Throwable ignored) {
         }

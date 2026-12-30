@@ -1,8 +1,10 @@
 package io.github.wumisc.antiburn;
 
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -53,6 +55,16 @@ public final class Controller {
      * 用户一碰屏就前移，让「现在」落在显示段起点；见 {@link #onTouchWake()}。
      */
     private static volatile long phaseAnchor = 0L;
+    /**
+     * v3.6.20：触摸唤醒保持到何时（elapsedRealtime）。触摸后 touchGrace 秒内强制显示，
+     * 与视频 App 里 TouchWake.holding() 的宽限口径一致。0 = 不在宽限中。
+     */
+    private static volatile long touchHoldUntil = 0L;
+    /** v3.6.20：是否已挂上视频 App → SystemUI 的触摸信号广播接收器。 */
+    private static BroadcastReceiver touchReceiver = null;
+    private static Context touchReceiverCtx = null;
+    /** 最近一次「点球隐」重置的 elapsedRealtime，压掉同一批触摸晚到的 WAKE 广播。 */
+    private static volatile long lastTouchHideResetAt = 0L;
     private static int lastBallState = BallShow.MODE_OFF;
     private static boolean started = false;
     /** 热重载退役标记：一旦置位，本轮 tick 与重排全部退出，绝不再抢新一代的活。 */
@@ -873,16 +885,107 @@ public final class Controller {
      * 重排 0 延时即可，本回调本身就在主线程，不会与 tick 并发。</p>
      */
     private static void onTouchWake() {
-        if (Config.touchGrace <= 0) {
+        int grace = Config.touchGrace;
+        if (grace <= 0) {
             return;
         }
         try {
             long hid = Math.max(1, Config.hideSec) * 1000L;
             phaseAnchor = SystemClock.elapsedRealtime() - hid;
+            // v3.6.20：宽限期和视频 App 的 TouchWake.holding() 对齐。
+            // 旧版只重锚相位，实际只看显示段 showSec；用户把宽限设成 15 秒时
+            // 状态栏会在显示段（默认 10 秒）结束后提前藏回去，和文案对不上。
+            long until = SystemClock.elapsedRealtime() + grace * 1000L;
+            if (until > touchHoldUntil) {
+                touchHoldUntil = until;
+            }
             handler.removeCallbacks(cycleRunnable);
             scheduleCycle(0);
         } catch (Throwable t) {
             Log.e(TAG, "touch wake failed", t);
+        }
+    }
+
+    /**
+     * v3.6.20：挂上视频 App 发来的触摸唤醒广播。
+     *
+     * <p>SystemUI 自己的 TouchWake 只覆盖状态栏 / 导航栏窗口本身的触摸；视频画面里的
+     * 触摸事件属于视频 App 的 ViewRootImpl，SystemUI 收不到，必须靠显式广播跨进程通知。
+     * 只接受本模块签名（常量 action + 四家包名白名单），收到后按当前配置门控再唤醒。</p>
+     */
+    private static void ensureTouchReceiver(View v) {
+        if (touchReceiver != null || v == null) {
+            return;
+        }
+        try {
+            Context c = v.getContext().getApplicationContext();
+            if (c == null) {
+                c = v.getContext();
+            }
+            BroadcastReceiver r = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    try {
+                        if (intent == null || !TouchSignal.ACTION.equals(intent.getAction())) {
+                            return;
+                        }
+                        String pkg = intent.getStringExtra(TouchSignal.EXTRA_PKG);
+                        if (!VideoApps.isTarget(pkg)) {
+                            return;
+                        }
+                        int kind = intent.getIntExtra(TouchSignal.EXTRA_KIND,
+                                TouchSignal.KIND_WAKE);
+                        long ts = intent.getLongExtra(TouchSignal.EXTRA_TS, 0L);
+                        if (kind == TouchSignal.KIND_HIDE_RESET) {
+                            // 悬浮球点「隐」：立即清触摸宽限、相位钉到隐藏段起点，
+                            // 与 BallShow HIDE_RESET 双保险（广播先到，文件信号兜底）。
+                            long now = SystemClock.elapsedRealtime();
+                            lastTouchHideResetAt = Math.max(lastTouchHideResetAt, now);
+                            BallShow.invalidateCacheForHideReset();
+                            phaseAnchor = now;
+                            touchHoldUntil = 0L;
+                            handler.removeCallbacks(cycleRunnable);
+                            scheduleCycle(0);
+                            return;
+                        }
+                        if (Config.touchGrace <= 0 || !Config.touchBars) {
+                            return;
+                        }
+                        if (ts > 0L && ts <= lastTouchHideResetAt) {
+                            return;
+                        }
+                        onTouchWake();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            };
+            IntentFilter f = new IntentFilter(TouchSignal.ACTION);
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                c.registerReceiver(r, f, Context.RECEIVER_EXPORTED);
+            } else {
+                c.registerReceiver(r, f);
+            }
+            touchReceiver = r;
+            touchReceiverCtx = c;
+            XposedInit.diagForce("SYS TOUCH-RX ok action=" + TouchSignal.ACTION);
+        } catch (Throwable t) {
+            XposedInit.diag("SYS TOUCH-RX fail " + t);
+        }
+    }
+
+    /** 热重载/退役时注销广播接收器，避免旧一代继续响应触摸。 */
+    private static void releaseTouchReceiver() {
+        BroadcastReceiver r = touchReceiver;
+        Context c = touchReceiverCtx;
+        touchReceiver = null;
+        touchReceiverCtx = null;
+        touchHoldUntil = 0L;
+        lastTouchHideResetAt = 0L;
+        if (r != null && c != null) {
+            try {
+                c.unregisterReceiver(r);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -1108,6 +1211,7 @@ public final class Controller {
         View ctxView = statusView != null ? statusView : navView;
         if (ctxView != null) {
             Config.attach(ctxView.getContext());
+            ensureTouchReceiver(ctxView);
         }
         Config.reload();
 
@@ -1134,6 +1238,7 @@ public final class Controller {
         // 每 5 秒写一条诊断日志、每 8 秒推进一次像素偏移——屏幕都黑了，这些全是白烧电。
         // 灭屏时只需要「把系统栏恢复回去」，然后 5 秒醒一次确认是否已亮屏。
         if (!screenOn) {
+            touchHoldUntil = 0L;
             if (hidden) {
                 applyShow();
                 hidden = false;
@@ -1158,6 +1263,14 @@ public final class Controller {
         // 任一关闭就完全忽略信号，不干扰另一侧原本的开关/相位逻辑。
         int ballState = (Config.enableStatusBar && Config.enableNav)
                 ? BallShow.readCachedState(top) : BallShow.MODE_OFF;
+        // v3.6.20：点球「隐」的广播先于 BallShow 文件落盘到达时，文件里残留的 SHOW
+        // 会让本轮误判成「显」。按下重置广播后的 2 秒内压掉旧 SHOW，并加快重读文件。
+        long touchHideAge = lastTouchHideResetAt <= 0L ? Long.MAX_VALUE
+                : SystemClock.elapsedRealtime() - lastTouchHideResetAt;
+        boolean touchHideRecent = touchHideAge >= 0L && touchHideAge < 2000L;
+        if (ballState == BallShow.MODE_SHOW && touchHideRecent) {
+            ballState = BallShow.MODE_OFF;
+        }
         boolean ballShow = ballState == BallShow.MODE_SHOW;
         boolean ballResetHide = ballState == BallShow.MODE_HIDE_RESET
                 && lastBallState != BallShow.MODE_HIDE_RESET;
@@ -1178,7 +1291,8 @@ public final class Controller {
         String diagSig = top + "|" + Config.listMode + "|" + intervene + "|" + inList
                 + "|" + Config.enableStatus + Config.enableNav + Config.enableShift
                 + Config.enableStatusBar + "|" + Config.uiStyle + "|" + Config.lastRev
-                + "|" + livePause + "|" + ballState;
+                + "|" + livePause + "|" + ballState
+                + "|tb=" + Config.touchBars;
         // v3.2：**把易变字段从「变化签名」里摘出去**（原先签名里带着 hideDiag()）。
         //
         // hideDiag 里有 hidden / dimmed.size() / nv@alpha / zone ——
@@ -1254,7 +1368,13 @@ public final class Controller {
         // v3.6.19：刚点球「隐」→ 相位钉到隐藏段起点，当场压暗系统栏并与视频 App 同步重置。
         if (ballResetHide) {
             phaseAnchor = now;
+            // v3.6.20：点「隐」这一下也会被视频进程当成触摸发出广播，必须一起清掉宽限，
+            // 否则状态栏 / 导航栏会因 touchHolding 留在显示段，点「隐」不生效。
+            touchHoldUntil = 0L;
+            lastTouchHideResetAt = 0L;
+            touchHideRecent = false;
         }
+        boolean touchHolding = Config.touchGrace > 0 && now < touchHoldUntil;
         long pos = phasePos(now, hideMs, showMs);
         // v3.4.27：状态栏常隐。仍受「状态栏」总开关约束。
         // v3.4.33：不再短路 shouldHide —— 那是把导航栏一起拖下水的老写法（见下面的独立通道）。
@@ -1277,7 +1397,10 @@ public final class Controller {
         // 为什么不是 applyHide()：那个会把导航栏一起藏，岛悬浮在顶部时底部导航栏消失
         // 属于误伤；而且岛本身是 SystemUI 里的独立窗口，不在这条透明化链路里。
         boolean islandNow = islandActive(now);
-        if (ballShow) {
+        // v3.6.20：触摸唤醒（含视频 App 画面触摸经广播传来的信号）与悬浮球「显」同样优先，
+        // 宽限期内不跑常隐 / 岛隐藏 / 导航栏常隐，让状态栏和导航栏都回到用户眼前。
+        boolean forceShowBars = ballShow || touchHolding;
+        if (forceShowBars) {
             // v3.6.19：悬浮球点「显」→ 状态栏与导航栏一起恢复常亮，且本轮不跑常隐 / 岛隐藏；
             // 点「隐」后信号立即撤销，下一轮恢复原来的相位隐藏。
             if (hidden || statusChildrenHidden() || statusBarHeld || islandHid
@@ -1322,7 +1445,7 @@ public final class Controller {
             lastNavAlways = navAlways;
             XposedInit.diagForce("NAV always=" + navAlways);
         }
-        if (!ballShow && navView != null && Config.enableNav) {
+        if (!forceShowBars && navView != null && Config.enableNav) {
             if (navAlways && navView.getAlpha() != 0f) {
                 setAlphaSafe(navView, 0f);
             } else if (!navAlways && !shouldHide && navView.getAlpha() == 0f) {
@@ -1335,12 +1458,12 @@ public final class Controller {
         // 真机表现就是「只要开了状态栏常隐，导航栏也永远不回来」。
         // 现在两个开关各管各的：状态栏常隐只管状态栏，导航栏常隐只管导航栏，
         // 没开常隐的那一侧继续老老实实跟着藏/显周期走。
-        if (!ballShow && alwaysHide) {
+        if (!forceShowBars && alwaysHide) {
             if (!statusBarHeld || cfgChanged) {
                 hideStatusKeepNotify();
                 statusBarHeld = true;
             }
-        } else if (!ballShow && statusBarHeld) {
+        } else if (!forceShowBars && statusBarHeld) {
             restoreStatusChildren();
             statusBarHeld = false;
         }
@@ -1380,6 +1503,14 @@ public final class Controller {
         // 旧版直接等到相位边界（最长 hideSec 秒），导致改了开关要等几十秒才生效。
         long remain = alwaysHide ? MIN_TICK_MS
                 : (shouldHide ? (hideMs - pos) : (hideMs + showMs - pos));
+        if (touchHolding) {
+            // 宽限结束那一刻再重算一次，到点就恢复原来的相位（该藏就藏）
+            remain = Math.min(remain, Math.max(100L, touchHoldUntil - now));
+        }
+        if (touchHideRecent) {
+            // 等 BallShow 文件刷新到 HIDE_RESET；250ms 一轮只持续最多 2 秒
+            remain = Math.min(remain, 250L);
+        }
         scheduleCycle(Math.min(MIN_TICK_MS, Math.max(100L, remain)));
     }
 
@@ -2868,6 +2999,10 @@ public final class Controller {
         retired = true;
         try {
             handler.removeCallbacksAndMessages(null);
+        } catch (Throwable ignored) {
+        }
+        try {
+            releaseTouchReceiver();
         } catch (Throwable ignored) {
         }
         cycleScheduled = false;

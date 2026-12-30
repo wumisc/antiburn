@@ -26,8 +26,9 @@ import io.github.wumisc.antiburn.compat.XposedHelpers;
  * <p><b>为什么不是「一直显」</b>：静止观看时那些常驻按钮才是烧屏主因。用户不动手的时候
  * 收回去，既保住防烧屏，又不会在操作时捣乱 —— 这才是「跟用户节奏搭上」。</p>
  *
- * <p><b>边界</b>：只作用于被注入的视频 App 进程，SystemUI 的状态栏/导航栏不走这里
- * （它们没有用户手势语义）；{@code touch_grace=0} 即完全关闭本机制，回到纯周期；
+ * <p><b>边界</b>：只作用于被注入的视频 App 进程与 SystemUI 自身窗口；
+ * v3.6.20 起，视频画面里的触摸经 {@link TouchSignal} 广播联动 SystemUI 的状态栏/导航栏
+ * （可用 {@code touch_bars} 单独开关）；{@code touch_grace=0} 即完全关闭本机制，回到纯周期；
  * 所有回调一律 try/catch，触摸回调抛异常会直接崩宿主，绝不允许冒出去。</p>
  */
 final class TouchWake {

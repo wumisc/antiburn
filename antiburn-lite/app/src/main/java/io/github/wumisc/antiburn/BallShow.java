@@ -206,6 +206,17 @@ public final class BallShow {
         return readCachedState(topPkg) == MODE_SHOW;
     }
 
+    /**
+     * v3.6.20：收到点球「隐」的广播时立即丢掉旧 SHOW 缓存，让 SystemUI 当场按隐藏处理，
+     * 不等 BallShow 文件下一轮刷新（避免广播先到、文件里还残留 SHOW 造成闪回显示）。
+     */
+    static void invalidateCacheForHideReset() {
+        cachedPkg = "";
+        cachedMode = MODE_OFF;
+        cachedAt = 0L;
+        refreshAt = 0L;
+    }
+
     /** 热重载退役：后台 IO 线程一起收掉。 */
     static void stopForReload() {
         try {

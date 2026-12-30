@@ -102,6 +102,14 @@ public final class Config {
      */
     public static volatile int touchGrace = 5;
     /**
+     * v3.6.20：触摸唤醒是否联动状态栏 / 导航栏。
+     *
+     * <p>默认开：在 4 个视频 App 里摸屏幕时，状态栏和导航栏也一起从隐藏相位醒来。
+     * 关掉后触摸只唤醒视频 App 内的控件，系统栏仍按自己的周期运行；受「触摸唤醒」
+     * 总开关（touchGrace &gt; 0）约束。</p>
+     */
+    public static volatile boolean touchBars = true;
+    /**
      * v3.6.0：自适应调整总开关。关掉后所有「按使用习惯自动调整」的逻辑停止，
      * 只保留用户显式设置的开关值。
      */
@@ -773,6 +781,7 @@ public final class Config {
                 // v3.6.0：静音三键 + 呈现方式 + 触摸宽限，排障时一眼看全
                 + " v309=" + bits(enableKsMute, enableDramaMute, enableBiliMute)
                 + " mm=" + muteMode + " tg=" + touchGrace + " adp=" + (adaptive ? "1" : "0")
+                + " tb=" + (touchBars ? "1" : "0")
                 // v3.6.2：暖色滤镜（开关 / 强度 / 色调 / 白天关闭）
                 + " wm=" + (eyeWarm ? "1" : "0") + eyeWarmStrength + "/" + eyeWarmTone
                 + (eyeWarmDayOff ? "d" : "-")
@@ -922,6 +931,7 @@ public final class Config {
         boolean ksm = enableKsMute, drm = enableDramaMute, bim = enableBiliMute;
         int mm = muteMode, tg = touchGrace;
         boolean adp = adaptive;
+        boolean tbars = touchBars;
         boolean live = enableLive, poem = enablePoem, ball = enableBall;
         boolean ballAh = enableBallAutoHide;
         boolean ic = enableIcon, lg = enableLog;
@@ -1023,6 +1033,7 @@ public final class Config {
                 case "enable_bili_mute":      bim = "1".equals(v); break;
                 case "mute_mode":             mm = parseInt(v, mm); break;
                 case "touch_grace":           tg = parseInt(v, tg); break;
+                case "touch_bars":            tbars = "1".equals(v); break;
                 case "adaptive":              adp = "1".equals(v); break;
                 // v2.7.1 旧键迁移：新独立键存在时一律优先，与键在文件中的先后顺序无关。
                 // 旧键先于新键出现时由后面的新键覆盖；旧键后出现时在这里跳过。
@@ -1167,6 +1178,7 @@ public final class Config {
         enableBiliMute = bim;
         muteMode = mm < 0 || mm > 2 ? 2 : mm;
         touchGrace = Math.max(0, Math.min(60, tg));
+        touchBars = tbars;
         adaptive = adp;
         enableLive = live;
         enablePoem = poem;
