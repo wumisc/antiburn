@@ -2067,8 +2067,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 222
-                    && "3.7.1".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 223
+                    && "3.7.2".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2145,8 +2145,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 222
-                    && "3.7.1".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 223
+                    && "3.7.2".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2184,8 +2184,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 222
-                    && "3.7.1".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 223
+                    && "3.7.2".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2227,8 +2227,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 222
-                    && "3.7.1".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 223
+                    && "3.7.2".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2304,8 +2304,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 222
-                    && "3.7.1".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 223
+                    && "3.7.2".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2349,8 +2349,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 222
-                    && "3.7.1".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 223
+                    && "3.7.2".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2618,7 +2618,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 222 && "3.7.1".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 223 && "3.7.2".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -4023,8 +4023,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 222
-                    && "3.7.1".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 223
+                    && "3.7.2".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6731,6 +6731,26 @@ public class FeatureAuditTest {
                             && !dy143.contains("getChildCount() > 2")
                             && dy143.contains("if (isBottomProgressBar(v, w, h))"),
                     "T-143-A4 底部细进度条放宽到多子节点 ViewGroup 并对抖音/快手/红果通用", "");
+        }
+
+        // ---------- T-144 v3.7.2 致敬与兼容名单合并 ----------
+        System.out.println();
+        System.out.println("== T-144 v3.7.2 关于页致敬与兼容名单合并（致敬在上、兼容在下） ==");
+        {
+            String main144 = read(dir.resolve("MainActivity.kt"));
+            int pCredit = main144.indexOf("CREDITS.forEach { c ->", main144.indexOf("private fun ListsPage"));
+            int pCompat = main144.indexOf("LINKS.forEach { l ->", main144.indexOf("private fun ListsPage"));
+            check(main144.contains("ListRow(\"致敬与兼容名单\"")
+                            && !main144.contains("ListRow(\"致敬名单\"")
+                            && !main144.contains("ListRow(\"兼容名单\"")
+                            && main144.contains("private fun ListsPage("),
+                    "T-144-A1 关于页两条名单入口合并为「致敬与兼容名单」一页", "");
+            check(pCredit > 0 && pCompat > pCredit
+                            && main144.contains("Text(\"致敬名单\"")
+                            && main144.contains("Text(\"兼容名单\""),
+                    "T-144-A2 合并页内致敬名单在上、兼容名单在下，两段标题清晰", "");
+            check(main144.contains("\"credit\", \"links\", \"lists\" -> ListsPage(dark, onOpenUrl)"),
+                    "T-144-A3 旧 credit/links 路由与新的 lists 路由均可打开合并页", "");
         }
 
         System.out.println();

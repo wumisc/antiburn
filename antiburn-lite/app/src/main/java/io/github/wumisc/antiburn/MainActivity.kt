@@ -4111,9 +4111,8 @@ private fun AboutPage(onOpen: (String) -> Unit, onOpenUrl: (String) -> Unit) {
 
         ListRow("感谢名单", "${THANKS.size} 位朋友的支持与建议", { onOpen("thanks") }, dark)
         ListRow("支持捐赠", "支付宝 / 微信 · 金额随意，心意最重", { onOpen("donate") }, dark)
-        ListRow("致敬名单", "${CREDITS.size} 个借鉴过的开源项目 · 点击查看", { onOpen("credit") }, dark)
-        // v3.2.9：兼容名单（与哪些模块共存、各自边界）
-        ListRow("兼容名单", "${LINKS.size} 个已确认共存不打架的模块", { onOpen("links") }, dark)
+        // v3.7.2：致敬名单与兼容名单合并为一页，致敬在上、兼容在下。
+        ListRow("致敬与兼容名单", "${CREDITS.size} 个开源项目 · ${LINKS.size} 个共存模块", { onOpen("lists") }, dark)
         ListRow("功能建议", "想加功能、适配新机型？来 GitHub 提一个", { onOpen("suggest") }, dark)
         // v2.7：项目地址单独一行，点击直接跳 GitHub；不进二级菜单，减少一层跳转
         ListRow("项目地址", "github.com/Xposed-Modules-Repo/…", { onOpenUrl(PROJECT_URL) }, dark,
@@ -4173,8 +4172,7 @@ private fun SubPageHost(
     val title = when (page) {
         "thanks" -> "感谢名单"
         "donate" -> "支持捐赠"
-        "credit" -> "致敬名单"
-        "links" -> "兼容名单"
+        "credit", "links", "lists" -> "致敬与兼容名单"
         "welfare" -> "寻人启事"
         "welfare-1" -> "寻人启事"
         "welfare-2" -> "宝贝寻家"
@@ -4228,8 +4226,7 @@ private fun SubPageHost(
             when (page) {
                 "thanks" -> ThanksPage(dark)
                 "donate" -> DonatePage(dark)
-                "credit" -> CreditPage(dark, onOpenUrl)
-                "links" -> LinksPage(dark, onOpenUrl)
+                "credit", "links", "lists" -> ListsPage(dark, onOpenUrl)
                 "welfare" -> WelfarePage(slot = 0, dark = dark, onOpenUrl = onOpenUrl)
                 "welfare-1" -> WelfarePage(slot = 1, dark = dark, onOpenUrl = onOpenUrl)
                 "welfare-2" -> WelfarePage(slot = 2, dark = dark, onOpenUrl = onOpenUrl)
@@ -4617,12 +4614,62 @@ private fun WelfarePage(slot: Int, dark: Boolean, onOpenUrl: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(top = 10.dp), textAlign = TextAlign.Center)
 }
 
-/** v3.2.9：兼容名单二级页 —— 谁负责什么、我们怎么让，一屏看清边界。 */
+/** v3.7.2：致敬与兼容名单合并页 —— 致敬在上、兼容在下，一页看完。 */
 @Composable
-private fun LinksPage(dark: Boolean, onOpenUrl: (String) -> Unit) {
+private fun ListsPage(dark: Boolean, onOpenUrl: (String) -> Unit) {
+    Text("致敬名单",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = UiPalette.accent(dark))
+    Text("本模块站在这些开源项目的肩膀上。点击名称可跳转对应仓库，感谢每一位作者。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp))
+    Spacer(Modifier.height(8.dp))
+    CREDITS.forEach { c ->
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {
+                    contentDescription = c.name + "，" + c.desc + "，链接 " + c.url + "，双击打开"
+                    role = Role.Button
+                }
+                .clickable(onClickLabel = "打开" + c.name, onClick = { onOpenUrl(c.url) })
+                .padding(horizontal = 4.dp, vertical = 13.dp),
+        ) {
+            Text(
+                c.name + "  ↗",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = UiPalette.accent(dark),
+                textDecoration = TextDecoration.Underline,
+            )
+            Text(c.desc,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 3.dp))
+            Text(c.url,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.padding(top = 2.dp))
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)))
+    }
+
+    Spacer(Modifier.height(22.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp)
+        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)))
+    Spacer(Modifier.height(18.dp))
+
+    Text("兼容名单",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = UiPalette.accent(dark))
     Text("这些模块与防烧屏装在同一台设备上已确认不打架。带「联动」的有各自开关，关掉也只是各管各的；「无交集」「同进程分工」「同作者」的任何时候都互不影响。带 ↗ 的点名称跳转仓库。",
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp))
     Spacer(Modifier.height(8.dp))
     LINKS.forEach { l ->
         Column(
@@ -4656,50 +4703,7 @@ private fun LinksPage(dark: Boolean, onOpenUrl: (String) -> Unit) {
         Box(Modifier.fillMaxWidth().height(1.dp)
             .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)))
     }
-    Text("只做说明，不做检测：不读对方配置、不按包名判定",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.outline,
-        modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
-        textAlign = TextAlign.Center)
-}
-
-@Composable
-private fun CreditPage(dark: Boolean, onOpenUrl: (String) -> Unit) {
-    Text("本模块站在这些开源项目的肩膀上。点击名称可跳转对应仓库，感谢每一位作者。",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(8.dp))
-    CREDITS.forEach { c ->
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) {
-                    contentDescription = c.name + "，" + c.desc + "，链接 " + c.url + "，双击打开"
-                    role = Role.Button
-                }
-                .clickable(onClickLabel = "打开" + c.name, onClick = { onOpenUrl(c.url) })
-                .padding(horizontal = 4.dp, vertical = 13.dp),
-        ) {
-            Text(
-                c.name + "  ↗",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = UiPalette.accent(dark),
-                textDecoration = TextDecoration.Underline,
-            )
-            Text(c.desc,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 3.dp))
-            Text(c.url,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.padding(top = 2.dp))
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp)
-            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)))
-    }
-    Text("按借鉴顺序排列 · 开源让工具更好",
+    Text("致敬：按借鉴顺序排列 · 开源让工具更好　｜　兼容：只做说明，不做检测（不读对方配置、不按包名判定）",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.outline,
         modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
