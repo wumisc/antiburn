@@ -2064,8 +2064,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 219
-                    && "3.6.20".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 220
+                    && "3.6.21".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2142,8 +2142,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 219
-                    && "3.6.20".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 220
+                    && "3.6.21".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2181,8 +2181,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 219
-                    && "3.6.20".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 220
+                    && "3.6.21".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2224,8 +2224,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 219
-                    && "3.6.20".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 220
+                    && "3.6.21".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2301,8 +2301,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 219
-                    && "3.6.20".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 220
+                    && "3.6.21".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2346,8 +2346,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 219
-                    && "3.6.20".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 220
+                    && "3.6.21".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2615,7 +2615,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 219 && "3.6.20".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 220 && "3.6.21".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3538,7 +3538,8 @@ public class FeatureAuditTest {
                     // 右缘兜底推广（collectRightIconsWideFiltered）、左下文字通用守卫。归一化基线重锁。
                     // v3.6.17 授权改动：抖音顶部标签补遮门修正（!isDrama）+ 右下角悬浮球收集器调用。归一化基线重锁。
                     // v3.6.20 授权改动：视频画面触摸经 TouchSignal 广播联动系统栏 + 点球隐广播重置。
-                    check("4db0004bfbf40ee24a1f756236933f0da010c8d8986c7fcd98a1cf568733f48c".equals(dyNormHash)
+                    // v3.6.21 授权改动：播放页截图漏遮语义/几何补遮（全屏观看/去汽水听/弹/展开/AI图标/输入条/搜索/进度条），归一化基线重锁。
+                    check("cb28f887aa582fe2910ce219ad25cda9a5df32468c05130b0b83bf6a8653eda2".equals(dyNormHash)
                             && count(dyNorm, Pattern.quote("key.equals(lastHookSig)")) == 1
                             && count(dyNorm, Pattern.quote("lastHookSig = key;")) == 1
                             && fetchLines == 11
@@ -4018,8 +4019,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 219
-                    && "3.6.20".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 220
+                    && "3.6.21".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6658,6 +6659,42 @@ public class FeatureAuditTest {
                             && act141.contains("OptionRow(\"联动状态栏与导航栏\"")
                             && act141.contains("enabled = state.touchGrace > 0,"),
                     "T-141-A4 用户可选开关：touch_bars 默认开、配置解析/保存/差分齐备、设置页开关受总开关约束", "");
+        }
+
+        // ---------- T-142 v3.6.21 播放页截图漏遮语义/几何补遮 ----------
+        System.out.println();
+        System.out.println("== T-142 播放页漏遮元素补遮（全屏观看/去汽水听/弹/展开/AI图标/快手底栏） ==");
+        {
+            String dy142 = read(dir.resolve("DouyinHook.java"));
+            String mute142 = read(dir.resolve("MuteHit.java"));
+            String cfg142 = read(dir.resolve("Config.java"));
+            check(dy142.contains("private static final List<View> playerChromeList = new ArrayList<>();")
+                            && dy142.contains("applyPlayerChrome(lastRoot, pk, dBot);")
+                            && dy142.contains("if (pk != VideoApps.Kind.BILIBILI)"),
+                    "T-142-A1 播放页语义补遮独立台账，只作用于抖音/快手/红果，受底部操作栏开关门控", "");
+            check(dy142.contains("t.equals(\"全屏观看\")")
+                            && dy142.contains("t.contains(\"全屏观看\") && t.length() <= 8")
+                            && dy142.contains("climbChromeTarget(v, w, h, 0.48f, 0.12f)")
+                            && dy142.contains("t.contains(\"去汽水听\")")
+                            && dy142.contains("climbBottomBand(v, w, h, 0.32f)"),
+                    "T-142-A2 抖音/快手中间「全屏观看」胶囊 + 抖音「去汽水听」音乐条按父容器整块幽灵化", "");
+            check(dy142.contains("\"tv_expand\".equals(id) || \"展开\".equals(t)")
+                            && dy142.contains("\"text_ai_usage_type\".equals(id)")
+                            && dy142.contains("isDanmakuToggleText(t) && isBottomLeftRoundButton(v, w, h)")
+                            && dy142.contains("climbRoundButton(v, w, h)"),
+                    "T-142-A3 红果展开行/AI声明图标整行补遮 + 抖音左下「弹」开关按近方按钮几何补遮", "");
+            check(dy142.contains("isKsBottomInputBar((ViewGroup) v, w, h)")
+                            && dy142.contains("isInputBar(v)")
+                            && dy142.contains("isImeVisible(v)")
+                            && dy142.contains("hasComposeInput(g, 2)")
+                            && dy142.contains("d.contains(\"搜索\") && isBottomLeftIcon(v, w, h)")
+                            && dy142.contains("isBottomProgressBar(v, w, h)"),
+                    "T-142-A4 快手底部输入条（Compose/焦点识别、键盘弹出亮回、幽灵隐藏）+ 左下搜索图标 + 底部细进度条", "");
+            check(mute142.contains("if (vh < h * 0.03f || vh > h * 0.14f)"),
+                    "T-142-A5 静音键近方最小高度放宽到 3% 屏高（快手白圆静音键实测 140x143 不再卡边漏收）", "");
+            // 守住既有约定：KS_FEED_KEYS 不加全屏观看（T-54-G7a 变异基线），新补遮只在 T-142 通道。
+            boolean ksFeedUnchanged = dy142.contains("private static final String[] KS_FEED_KEYS = {\"含AI生成内容\", \"内容由AI生成\"};");
+            check(ksFeedUnchanged, "T-142-A6 既有 KS_FEED_KEYS 保持不变（全屏观看走新语义通道，不破坏旧变异基线）", "");
         }
 
         System.out.println();

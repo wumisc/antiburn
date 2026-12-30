@@ -111,6 +111,14 @@ public final class DouyinHook {
     private static final List<View> dramaTopChromeList = new ArrayList<>();
     private static final List<View> dramaRightChromeList = new ArrayList<>();
     private static final List<View> dramaBottomChromeList = new ArrayList<>();
+    /**
+     * v3.6.21：播放页语义补遮台账。截图 4 张里漏网的「全屏观看 / 去汽水听 / 弹 /
+     * 红果展开与 AI 声明图标 / 快手底部输入条与搜索图标 / 底部细进度条」都没有
+     * 稳定资源 id，统一按文案、contentDescription、几何补一条跨 App 的通道。
+     * 走幽灵隐藏（alpha=0，仍可点），随「底部操作栏」开关联动，关掉整表恢复。
+     */
+    private static final List<View> playerChromeList = new ArrayList<>();
+    private static int lastPlayerChromeN = -1;
     private static final String[] DRAMA_TOP_CHROME_IDS = {
             "iv_title_left_icon", "tv_title_text", "video_speed_layout",
             "iv_title_right_icon", "tv_fullscreen", "publish_danmaku_view",
@@ -1496,7 +1504,8 @@ public final class DouyinHook {
         if (l != null && sh > 0 && sw > 0 && h > 0 && !hasVideo
                 && w >= sw * 0.5f && h <= sh * 0.14f && bottomInRoot >= sh * 0.86f
                 && !hasQuietHint(g, 2)
-                && (hasEditBox(g, 2) || hasBottomChromeText(g, 2))
+                && (hasEditBox(g, 2) || hasComposeInput(g, 2)
+                        || hasFocusedInput(g) || hasBottomChromeText(g, 2))
                 && !list.contains(g)) {
             list.add(g);
             Log.i(TAG, "BOTTOMCHROME add " + geo(g)
@@ -1534,6 +1543,54 @@ public final class DouyinHook {
             }
         }
         return false;
+    }
+
+    /** v3.6.21：小底栏里的 Compose 输入控件（快手新版评论条是 Compose，没有 EditText 类名）。 */
+    private static boolean hasComposeInput(View v, int depth) {
+        if (v == null || depth > 6) {
+            return false;
+        }
+        String n = v.getClass().getName();
+        if (n.contains("Compose") || n.contains("InputCompat")) {
+            return true;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (hasComposeInput(g.getChildAt(i), depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 子树里是否有当前聚焦的输入控件（部分自绘输入框没有 EditText 类名，只能靠焦点认）。 */
+    private static boolean hasFocusedInput(View v) {
+        try {
+            View f = v == null ? null : v.findFocus();
+            return f != null && f.isShown();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 输入法是否正在显示：正在打字时把输入条亮回来，收键盘后再 ghost 隐藏。 */
+    private static boolean isImeVisible(View v) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 30 || v == null) {
+                return false;
+            }
+            android.view.WindowInsets wi = v.getRootWindowInsets();
+            return wi != null && wi.isVisible(android.view.WindowInsets.Type.ime());
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 这个底栏是不是输入条（输入框 / Compose 输入 / 当前聚焦）。 */
+    private static boolean isInputBar(View v) {
+        return v != null && (hasEditBox(v, 2) || hasComposeInput(v, 2) || hasFocusedInput(v));
     }
 
     /** 底部固定条文案：评论输入条 / 合集条 / 下一集 */
@@ -3348,7 +3405,15 @@ public final class DouyinHook {
             for (View v : bottomList) {
                 // v3.4.42：导航 tab 栏走幽灵（看不见、点得到），其余底栏（评论条/进度条/工具条）
                 // 照旧 hideSafe —— 那些藏成幽灵只会变成盲点误触，没有入口价值。
-                if (isDrama || isBottomNavBar(v)) {
+                // v3.6.21：输入条走幽灵而不是 INVISIBLE，避免把输入框/键盘链路一刀切；
+                // 键盘弹起时亮回来，收键盘后再隐藏（既灭常亮像素，也不影响打字）。
+                if (isInputBar(v)) {
+                    if (isImeVisible(v)) {
+                        showDeep(v);
+                    } else {
+                        hideGhost(v);
+                    }
+                } else if (isDrama || isBottomNavBar(v)) {
                     hideGhost(v);
                 } else {
                     hideSafe(v, "bottom");
@@ -3440,6 +3505,13 @@ public final class DouyinHook {
         // 关注 / 评论 / 选集 / 倍数按钮仍然点得到。各自跟随对应区域开关。
         if (isDrama) {
             applyDramaChrome(dTop, dLike, dBot);
+        }
+        // v3.6.21：四张真机截图里的漏遮语义/几何补丁（全屏观看 / 去汽水听 /
+        // 弹幕开关 / 红果展开与 AI 声明图标 / 快手输入条与搜索图标 / 底部进度条）。
+        // 只处理抖音、快手、红果；B站 没有这些控件，不扩大范围。
+        VideoApps.Kind pk = videoKind();
+        if (pk != VideoApps.Kind.BILIBILI) {
+            applyPlayerChrome(lastRoot, pk, dBot);
         }
         // 这是「开关开了没反应」唯一的可诊断出口：B站 顶/底/角落解禁后若该版本没有对应容器，
         // 日志里能直接看到缺哪一段，而不是靠猜。每进程只落一条，不刷日志。
@@ -3719,6 +3791,271 @@ public final class DouyinHook {
         applyDramaChromeList(DRAMA_TOP_CHROME_IDS, dramaTopChromeList, topOn);
         applyDramaChromeList(DRAMA_RIGHT_CHROME_IDS, dramaRightChromeList, likeOn);
         applyDramaChromeList(DRAMA_BOTTOM_CHROME_IDS, dramaBottomChromeList, bottomOn);
+    }
+
+    /**
+     * v3.6.21：播放页漏遮元素的语义/几何补遮。
+     *
+     * <p>这些控件在真机截图里反复出现，但共同点是「没有稳定 id、也不在五大区域
+     * 的容器里」：抖音/快手的「全屏观看」胶囊、抖音的「弹」开关与「去汽水听」
+     * 音乐条、红果的「展开」与 AI 声明图标（文字被 hide 后只剩左边的小圆圈）、
+     * 快手底部评论输入条 / 左下搜索图标 / 最底部细进度条。统一收进一张台账，
+     * 走 hideGhost：看不见、仍可点，触摸唤醒的 showAll() 也能照常恢复。</p>
+     */
+    private static void applyPlayerChrome(View root, VideoApps.Kind kind, boolean on) {
+        List<View> next = new ArrayList<>();
+        if (on && root != null && root.isAttachedToWindow() && root.isShown()) {
+            collectPlayerChrome(root, next, kind, 0);
+        }
+        if (!sameViewList(playerChromeList, next)) {
+            releaseAll(playerChromeList, next);
+            playerChromeList.clear();
+            playerChromeList.addAll(next);
+            if (Config.enableLog && next.size() != lastPlayerChromeN) {
+                lastPlayerChromeN = next.size();
+                XposedInit.diag("PCHROME x" + next.size());
+            }
+        }
+        for (View v : next) {
+            hideGhost(v);
+        }
+    }
+
+    private static void collectPlayerChrome(View v, List<View> out,
+                                            VideoApps.Kind kind, int depth) {
+        if (v == null || depth > MAX_DEPTH || out.size() >= 16) {
+            return;
+        }
+        if (v.getVisibility() == View.GONE || isOwnOverlay(v)) {
+            return;
+        }
+        int w = screenW(v);
+        int h = screenH(v);
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        // 快手底部评论输入条：窄横条 + 输入控件/Compose/焦点，单独整条幽灵化。
+        if (kind == VideoApps.Kind.KUAISHOU && v instanceof ViewGroup
+                && isKsBottomInputBar((ViewGroup) v, w, h)) {
+            if (!isImeVisible(v)) {
+                out.add(v);
+            }
+            return;
+        }
+        if (v instanceof TextView) {
+            String t = normText(((TextView) v).getText());
+            String id = viewIdName(v);
+            if (t.equals("全屏观看")
+                    || (t.contains("全屏观看") && t.length() <= 8)) {
+                addPlayerTarget(out, climbChromeTarget(v, w, h, 0.48f, 0.12f));
+            } else if (t.contains("去汽水听")) {
+                addPlayerTarget(out, climbBottomBand(v, w, h, 0.32f));
+            } else if (kind == VideoApps.Kind.DRAMA
+                    && ("tv_expand".equals(id) || "展开".equals(t))
+                    && bottomish(v, h)) {
+                // 红果「展开」文字已 hide 后只剩右侧箭头；连同父行一起幽灵化。
+                addPlayerTarget(out, climbBottomBand(v, w, h, 0.16f));
+            } else if (kind == VideoApps.Kind.DRAMA
+                    && ("text_ai_usage_type".equals(id)
+                    || t.startsWith("作者声明") || t.contains("AI生成"))) {
+                // AI 声明行：文本被既有 DRAMA_BOTTOM_CHROME_IDS 只藏了 TextView，
+                // 左侧圆圈 (i) 图标是兄弟节点，必须整行一起 ghost。
+                addPlayerTarget(out, climbBottomBand(v, w, h, 0.12f));
+            } else if (isDanmakuToggleText(t) && isBottomLeftRoundButton(v, w, h)) {
+                addPlayerTarget(out, climbRoundButton(v, w, h));
+            }
+        }
+        try {
+            CharSequence cd = v.getContentDescription();
+            String d = cd == null ? "" : normText(cd);
+            if (!d.isEmpty() && d.contains("搜索") && isBottomLeftIcon(v, w, h)) {
+                // 快手底部左下角的放大镜按钮（无文字、contentDescription=搜索）。
+                addPlayerTarget(out, climbChromeTarget(v, w, h, 0.22f, 0.12f));
+            }
+        } catch (Throwable ignored) {
+        }
+        if (kind == VideoApps.Kind.KUAISHOU && isBottomProgressBar(v, w, h)) {
+            addPlayerTarget(out, v);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                collectPlayerChrome(g.getChildAt(i), out, kind, depth + 1);
+            }
+        }
+    }
+
+    private static void addPlayerTarget(List<View> out, View t) {
+        if (t == null || t.getWidth() <= 0 || t.getHeight() <= 0
+                || tooBigToHide(t) || containsVideoSurface(t, 0)
+                || isOwnOverlay(t) || out.contains(t)) {
+            return;
+        }
+        // 语义节点一旦被宿主撑成大块（例如「展开」TextView 高度异常），宁可不藏，
+        // 也不能把整页视频一起透明化。
+        int sw = screenW(t);
+        int sh = screenH(t);
+        if (sw > 0 && sh > 0 && t.getHeight() > sh * 0.35f && t.getWidth() > sw * 0.5f) {
+            return;
+        }
+        out.add(t);
+    }
+
+    /** 从叶子往上找「小胶囊 / 小按钮」父容器，超过尺寸上限立即停。 */
+    private static View climbChromeTarget(View v, int w, int h,
+                                          float maxW, float maxH) {
+        View best = v;
+        View cur = v;
+        for (int i = 0; i < 4 && cur != null; i++) {
+            ViewParent vp = cur.getParent();
+            if (!(vp instanceof View)) {
+                break;
+            }
+            View p = (View) vp;
+            if (p.getWidth() <= 0 || p.getHeight() <= 0
+                    || p.getWidth() > w * maxW || p.getHeight() > h * maxH
+                    || containsVideoSurface(p, 0) || isOwnOverlay(p)) {
+                break;
+            }
+            int[] l = loc(p);
+            if (l == null || l[1] < 0 || l[1] >= h) {
+                break;
+            }
+            best = p;
+            cur = p;
+        }
+        return best;
+    }
+
+    /** 从叶子往上找底部横条（音乐条 / 输入条 / 声明行），限制高度并避开视频面。 */
+    private static View climbBottomBand(View v, int w, int h, float maxH) {
+        View best = v;
+        View cur = v;
+        for (int i = 0; i < 4 && cur != null; i++) {
+            ViewParent vp = cur.getParent();
+            if (!(vp instanceof View)) {
+                break;
+            }
+            View p = (View) vp;
+            if (p.getWidth() <= 0 || p.getHeight() <= 0
+                    || p.getWidth() > w * 0.99f || p.getHeight() > h * maxH
+                    || containsVideoSurface(p, 0) || isOwnOverlay(p)) {
+                break;
+            }
+            int[] l = loc(p);
+            if (l == null || l[1] < h * 0.55f) {
+                break;
+            }
+            best = p;
+            cur = p;
+        }
+        return best;
+    }
+
+    /** 从文本上找近方形小按钮（弹幕开关），最多爬 3 层。 */
+    private static View climbRoundButton(View v, int w, int h) {
+        View best = v;
+        View cur = v;
+        for (int i = 0; i < 3 && cur != null; i++) {
+            ViewParent vp = cur.getParent();
+            if (!(vp instanceof View)) {
+                break;
+            }
+            View p = (View) vp;
+            if (p.getWidth() <= 0 || p.getHeight() <= 0
+                    || p.getWidth() > w * 0.18f || p.getHeight() > h * 0.16f
+                    || Math.abs(p.getWidth() - p.getHeight()) > w * 0.05f
+                    || containsVideoSurface(p, 0) || isOwnOverlay(p)) {
+                break;
+            }
+            best = p;
+            cur = p;
+        }
+        return best;
+    }
+
+    private static boolean bottomish(View v, int h) {
+        int[] l = loc(v);
+        return l != null && l[1] > h * 0.55f && l[1] < h;
+    }
+
+    /** 短文案「弹 / 弹✓ / 弹幕」：仅认 1~3 字且以「弹」开头，避免命中评论。 */
+    private static boolean isDanmakuToggleText(String t) {
+        return t != null && t.length() >= 1 && t.length() <= 3 && t.startsWith("弹");
+    }
+
+    private static boolean isBottomLeftRoundButton(View v, int w, int h) {
+        int vw = v.getWidth();
+        int vh = v.getHeight();
+        if (vw < w * 0.04f || vw > w * 0.16f || vh < h * 0.025f || vh > h * 0.16f) {
+            return false;
+        }
+        if (Math.abs(vw - vh) > w * 0.05f) {
+            return false;
+        }
+        int[] l = loc(v);
+        if (l == null) {
+            return false;
+        }
+        float cx = l[0] + vw / 2f;
+        float cy = l[1] + vh / 2f;
+        return cx < w * 0.30f && cy > h * 0.55f && cy < h * 0.92f;
+    }
+
+    private static boolean isBottomLeftIcon(View v, int w, int h) {
+        int vw = v.getWidth();
+        int vh = v.getHeight();
+        if (vw <= 0 || vh <= 0 || vw > w * 0.18f || vh > h * 0.10f) {
+            return false;
+        }
+        int[] l = loc(v);
+        if (l == null) {
+            return false;
+        }
+        float cx = l[0] + vw / 2f;
+        float cy = l[1] + vh / 2f;
+        return cx < w * 0.25f && cy > h * 0.78f && cy < h * 0.96f;
+    }
+
+    private static boolean isKsBottomInputBar(ViewGroup g, int w, int h) {
+        int gw = g.getWidth();
+        int gh = g.getHeight();
+        if (gw < w * 0.50f || gh <= 0 || gh > h * 0.14f) {
+            return false;
+        }
+        int[] l = loc(g);
+        if (l == null) {
+            return false;
+        }
+        int bottom = l[1] + gh;
+        if (l[1] < h * 0.76f || bottom < h * 0.84f || l[1] > h * 0.98f) {
+            return false;
+        }
+        if (containsVideoSurface(g, 0)) {
+            return false;
+        }
+        return hasEditBox(g, 2) || hasComposeInput(g, 2)
+                || hasFocusedInput(g) || hasBottomChromeText(g, 2);
+    }
+
+    /** 快手最底部细进度条（高度极小、宽度过半、落在底部 78%~93% 带）。 */
+    private static boolean isBottomProgressBar(View v, int w, int h) {
+        if (v instanceof TextView) {
+            return false;
+        }
+        if (v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 2) {
+            return false;
+        }
+        int vw = v.getWidth();
+        int vh = v.getHeight();
+        if (vw < w * 0.45f || vh <= 0 || vh > h * 0.015f) {
+            return false;
+        }
+        int[] l = loc(v);
+        if (l == null) {
+            return false;
+        }
+        return l[1] > h * 0.78f && l[1] < h * 0.93f && !containsVideoSurface(v, 0);
     }
 
     private static boolean hideLiveCandidate(View v, String what) {
