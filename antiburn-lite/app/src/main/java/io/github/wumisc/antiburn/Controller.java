@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
+import android.util.SparseArray;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -46,6 +47,13 @@ public final class Controller {
     private static volatile View statusView;   // 状态栏内容容器（status_bar_container 等）
     private static volatile View navView;      // 导航栏视图（NavigationBarView）
     private static volatile View notifyArea;   // 状态栏通知图标区（隐藏期间保留显示）
+    /**
+     * v3.7.3：锁屏 / AOD（息屏显示）时钟容器。由 View attach 与窗口重扫抓取，
+     * 跟随状态栏同一藏显相位变透明，防止强开 AOD 的机型锁屏时钟长期固定烧屏。
+     */
+    private static volatile View keyguardClockView;
+    private static long lastClockScanAt = 0L;
+    private static final SparseArray<String> idNameCache = new SparseArray<>();
 
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static boolean hidden = false;
@@ -289,6 +297,17 @@ public final class Controller {
                                 View v = (View) param.thisObject;
                                 if (v == null) {
                                     return;
+                                }
+                                // v3.7.3：锁屏 / AOD 时钟（独立于状态栏/导航栏识别）
+                                if (keyguardClockView == null && Config.keyguardClockOn) {
+                                    if (isKeyguardClockNode(v)) {
+                                        setKeyguardClockView(v);
+                                    } else if (isKeyguardClockHost(v)) {
+                                        View kc = findKeyguardClock(v, 0, new int[]{4000});
+                                        if (kc != null) {
+                                            setKeyguardClockView(kc);
+                                        }
+                                    }
                                 }
                                 // 导航栏
                                 if (navView == null && isNavView(v)) {
@@ -1046,6 +1065,218 @@ public final class Controller {
         }
     };
 
+    // ---------- v3.7.3：锁屏 / AOD 时钟防烧屏 ----------
+
+    private static String idNameCached(View v, int id) {
+        if (id == View.NO_ID) {
+            return "";
+        }
+        String n = idNameCache.get(id);
+        if (n != null) {
+            return n;
+        }
+        try {
+            n = v.getResources().getResourceName(id);
+        } catch (Throwable ignored) {
+            n = "";
+        }
+        if (n == null) {
+            n = "";
+        }
+        idNameCache.put(id, n);
+        return n;
+    }
+
+    /** 精确命中时钟节点：类名/资源 id 含 keyguard_clock、aod_clock、lockscreen_clock 等。 */
+    private static boolean isKeyguardClockNode(View v) {
+        if (v == null) {
+            return false;
+        }
+        try {
+            String cls = v.getClass().getName().toLowerCase(Locale.ROOT);
+            String idn = idNameCached(v, v.getId()).toLowerCase(Locale.ROOT);
+            if (cls.contains("keyguardclock") || cls.contains("aodclock")
+                    || cls.contains("lockscreenclock") || cls.contains("dozeclock")) {
+                return true;
+            }
+            if (idn.contains("keyguard_clock") || idn.contains("aod_clock")
+                    || idn.contains("lockscreen_clock") || idn.equals("lock_clock")
+                    || idn.contains("lock_screen_clock")) {
+                return true;
+            }
+            // 泛类名兜底：类名带 clock，且所在窗口/容器明显属于锁屏/AOD。
+            if (cls.contains("clock")) {
+                String low = cls + " " + idn + " " + windowHint(v);
+                if (low.contains("keyguard") || low.contains("aod") || low.contains("doze")
+                        || low.contains("lockscreen")) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static String windowHint(View v) {
+        StringBuilder sb = new StringBuilder();
+        View cur = v;
+        for (int i = 0; i < 6 && cur != null; i++) {
+            sb.append(cur.getClass().getName()).append(' ');
+            int id = cur.getId();
+            if (id != View.NO_ID) {
+                sb.append(idNameCached(cur, id)).append(' ');
+            }
+            android.view.ViewParent p = cur.getParent();
+            cur = (p instanceof View) ? (View) p : null;
+        }
+        return sb.toString().toLowerCase(Locale.ROOT);
+    }
+
+    /** 可能是锁屏 / AOD 窗口根或入口容器，值得在它 attach 时扫一次子树。 */
+    private static boolean isKeyguardClockHost(View v) {
+        if (v == null) {
+            return false;
+        }
+        try {
+            String cls = v.getClass().getName().toLowerCase(Locale.ROOT);
+            String idn = idNameCached(v, v.getId()).toLowerCase(Locale.ROOT);
+            String s = cls + " " + idn;
+            return s.contains("keyguardstatusview") || s.contains("keyguard_root")
+                    || s.contains("keyguardroot") || s.contains("notification_shade")
+                    || s.contains("notification_shade_window") || s.contains("aodwindow")
+                    || s.contains("aod_window") || s.contains("aodview")
+                    || s.contains("dozemachine") || s.contains("dozeview");
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static View findKeyguardClock(View v, int depth, int[] budget) {
+        if (v == null || depth > 40 || budget[0] <= 0) {
+            return null;
+        }
+        budget[0]--;
+        if (isKeyguardClockNode(v)) {
+            return v;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View c = findKeyguardClock(g.getChildAt(i), depth + 1, budget);
+                if (c != null) {
+                    return c;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void setKeyguardClockView(View v) {
+        if (v == null || v == keyguardClockView) {
+            return;
+        }
+        keyguardClockView = v;
+        XposedInit.diagForce("KCLOCK found " + desc(v));
+    }
+
+    private static void scanKeyguardClock() {
+        lastClockScanAt = SystemClock.elapsedRealtime();
+        try {
+            if (statusView != null) {
+                View c = findKeyguardClock(statusView.getRootView(), 0, new int[]{6000});
+                if (c != null) {
+                    setKeyguardClockView(c);
+                    return;
+                }
+            }
+            Class<?> wmg = Class.forName("android.view.WindowManagerGlobal");
+            Object inst = wmg.getMethod("getInstance").invoke(null);
+            Field f = wmg.getDeclaredField("mViews");
+            f.setAccessible(true);
+            Object raw = f.get(inst);
+            if (raw instanceof List) {
+                for (Object o : new ArrayList<>((List<?>) raw)) {
+                    if (o instanceof View) {
+                        View c = findKeyguardClock((View) o, 0, new int[]{6000});
+                        if (c != null) {
+                            setKeyguardClockView(c);
+                            return;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 当前是否处于 AOD / 息屏显示（Display 状态为 DOZE / DOZE_SUSPEND）。 */
+    private static boolean isAodShowing() {
+        try {
+            View ref = keyguardClockView != null ? keyguardClockView : statusView;
+            if (ref == null) {
+                return false;
+            }
+            android.hardware.display.DisplayManager dm =
+                    (android.hardware.display.DisplayManager) ref.getContext()
+                            .getSystemService(Context.DISPLAY_SERVICE);
+            if (dm == null) {
+                return false;
+            }
+            android.view.Display d = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY);
+            if (d == null) {
+                return false;
+            }
+            int st = d.getState();
+            return st == android.view.Display.STATE_DOZE
+                    || st == android.view.Display.STATE_DOZE_SUSPEND;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static void tickKeyguardClock() {
+        try {
+            View clock = keyguardClockView;
+            if (clock != null && !clock.isAttachedToWindow()) {
+                XposedInit.diag("KCLOCK detached, re-acquire");
+                keyguardClockView = null;
+                clock = null;
+            }
+            if (clock == null) {
+                if (Config.keyguardClockOn
+                        && SystemClock.elapsedRealtime() - lastClockScanAt > 15000L) {
+                    scanKeyguardClock();
+                }
+                return;
+            }
+            if (!Config.enableStatus || !Config.keyguardClockOn) {
+                if (clock.getAlpha() != 1f) {
+                    setAlphaSafe(clock, 1f);
+                }
+                return;
+            }
+            boolean interactive = isScreenOn();
+            boolean aod = isAodShowing();
+            boolean visible = clock.isAttachedToWindow() && clock.isShown();
+            if (!visible || (!interactive && !aod)) {
+                if (clock.getAlpha() != 1f) {
+                    setAlphaSafe(clock, 1f);
+                }
+                return;
+            }
+            long kNow = SystemClock.elapsedRealtime();
+            long kHideMs = Math.max(1, Config.hideSec) * 1000L;
+            long kShowMs = Math.max(1, Config.showSec) * 1000L;
+            long kPos = phasePos(kNow, kHideMs, kShowMs);
+            boolean kTouching = Config.touchGrace > 0 && kNow < touchHoldUntil;
+            float want = (kPos < kHideMs && !kTouching) ? 0f : 1f;
+            if (clock.getAlpha() != want) {
+                setAlphaSafe(clock, want);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     /**
      * v2.7.4：视图存活检查 + 失效重抓。
      *
@@ -1215,6 +1446,10 @@ public final class Controller {
         }
         Config.reload();
 
+        // v3.7.3：锁屏 / AOD 时钟防烧屏。独立于前台 App 名单与状态栏开关运行，
+        // 只要求在 SystemUI 里抓到时钟容器、屏幕处于亮屏或 DOZE（AOD）。
+        tickKeyguardClock();
+
         // v3.4.38：屏幕状态去抖。
         //
         // 真机（Redmi / HyperOS，日志 id 97）里 `isInteractive()` 会在解锁动画、抬手亮屏、
@@ -1249,7 +1484,13 @@ public final class Controller {
             }
             // v2.8.3：灭屏必须收窗，否则黑屏时还留着一层全屏合成
             updateOverlay(null, false);
-            scheduleCycle(5000);
+            // v3.7.3：AOD（DOZE）期间虽然非交互，但锁屏时钟还亮着；保持 2 秒节奏
+            // 让时钟藏显周期正常切换，真正灭屏仍按 5 秒低频。
+            if (isAodShowing()) {
+                scheduleCycle(2000L);
+            } else {
+                scheduleCycle(5000);
+            }
             return;
         }
 
@@ -3013,6 +3254,12 @@ public final class Controller {
         try {
             if (navView != null && navView.getAlpha() != 1f) {
                 setAlphaSafe(navView, 1f);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (keyguardClockView != null && keyguardClockView.getAlpha() != 1f) {
+                setAlphaSafe(keyguardClockView, 1f);
             }
         } catch (Throwable ignored) {
         }

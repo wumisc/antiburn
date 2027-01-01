@@ -212,6 +212,7 @@ data class AbState(
     val ksDotGuard: Boolean = true,
     /** v3.0.20：隐藏状态栏时连左侧时间一起清；关掉则只清右侧图标。缺键按 true。 */
     val statusClockOn: Boolean = true,
+    val keyguardClockOn: Boolean = true,
     /** v3.0.20：隐藏状态栏时清右侧信号/网络/电量；缺键按 true。 */
     val statusIconsOn: Boolean = true,
     /**
@@ -419,6 +420,8 @@ private val AbStateSaver = listSaver(
             s.enableBallAutoHide,
             // v3.6.20：索引 70，触摸唤醒联动状态栏 / 导航栏
             s.touchBars,
+            // v3.7.3：索引 71，锁屏/息屏时钟防烧屏
+            s.keyguardClockOn,
         )
     },
     restore = { l: List<Any> ->
@@ -527,6 +530,8 @@ private val AbStateSaver = listSaver(
                 enableBallAutoHide = Bool(69, true),
                 // v3.6.20：索引 70，缺项默认开
                 touchBars = Bool(70, true),
+                // v3.7.3：索引 71，锁屏/息屏时钟防烧屏，缺项默认开
+                keyguardClockOn = Bool(71, true),
             )
         }
     },
@@ -589,6 +594,7 @@ object AbConf {
             // v3.4.32：缺键默认开，老配置升级后也能直接生效
             ksDotGuard = b(map["ks_dot_guard"], true),
             statusClockOn = b(map["status_clock_on"], true),
+            keyguardClockOn = b(map["keyguard_clock"], true),
             statusIconsOn = b(map["status_icons_on"], true),
             // v2.7.4：缺键时按机型识别（魅族 → flyme），已有键一律以用户选择为准
             uiStyle = if (map.containsKey("ui_style")) normUiStyle(map["ui_style"]) else detectedUiStyle(),
@@ -701,6 +707,7 @@ object AbConf {
         lines["nav_bar_always"] = if (s.navBarAlwaysHide) "1" else "0"
         lines["ks_dot_guard"] = if (s.ksDotGuard) "1" else "0"
         lines["status_clock_on"] = if (s.statusClockOn) "1" else "0"
+        lines["keyguard_clock"] = if (s.keyguardClockOn) "1" else "0"
         lines["status_icons_on"] = if (s.statusIconsOn) "1" else "0"
         lines["status_notify_hide"] = if (s.statusNotifyHide) "1" else "0"
         lines["eye_dark_follow"] = if (s.eyeDarkFollow) "1" else "0"
@@ -813,6 +820,7 @@ object AbConf {
         putB("nav_bar_always", old.navBarAlwaysHide, new.navBarAlwaysHide)
         putB("ks_dot_guard", old.ksDotGuard, new.ksDotGuard)
         putB("status_clock_on", old.statusClockOn, new.statusClockOn)
+        putB("keyguard_clock", old.keyguardClockOn, new.keyguardClockOn)
         putB("status_icons_on", old.statusIconsOn, new.statusIconsOn)
         putB("status_notify_hide", old.statusNotifyHide, new.statusNotifyHide)
         putB("eye_dark_follow", old.eyeDarkFollow, new.eyeDarkFollow)
@@ -3346,6 +3354,7 @@ private fun GeneralFeaturePage(
     val statusDetailOn = listOf(
         state.statusBarAlwaysHide, state.statusClockOn, state.statusIconsOn,
         state.statusNotifyHide, state.enableIslandLink, state.enableLyricLink,
+        state.keyguardClockOn,
     ).count { it }
 
     GroupTitle("系统栏")
@@ -3365,6 +3374,11 @@ private fun GeneralFeaturePage(
         OptionRow("隐藏时间", "左侧时钟；关掉就只清右侧图标", checked = state.statusClockOn, dark = dark,
             enabled = state.enableStatusBar,
             onCheckedChange = { on -> onStateChange { s -> s.copy(statusClockOn = on) } })
+        OptionRow("锁屏时钟防烧屏",
+            "锁屏 / 息屏显示的时钟按藏显周期变透明（强开全天候显示也适用，需 LSPosed 引擎）",
+            checked = state.keyguardClockOn, dark = dark,
+            enabled = alwaysHideUsable,
+            onCheckedChange = { on -> onStateChange { s -> s.copy(keyguardClockOn = on) } })
         OptionRow("隐藏右侧图标",
             "信号 / 网络 / 电量 / 网速，以及静音、勿扰、闹钟、耳机、蓝牙、定位等状态小图标",
             checked = state.statusIconsOn, dark = dark,

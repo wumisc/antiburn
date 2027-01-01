@@ -167,6 +167,14 @@ public final class Config {
      * 升级后不会突然留下一块时间。</p>
      */
     public static volatile boolean statusClockOn = true;
+    /**
+     * v3.7.3：锁屏 / 息屏（AOD）时钟防烧屏。缺键默认开。
+     *
+     * <p>部分机型原生不支持全天候显示，用户用 root 强开 AOD 后锁屏时钟会长时间
+     * 停在固定像素上。这里在 SystemUI 里抓到锁屏/AOD 时钟容器后，让它跟随状态栏
+     * 同一藏显周期变透明；触摸唤醒时照常恢复，锁屏解锁/退出界面自然失效。</p>
+     */
+    public static volatile boolean keyguardClockOn = true;
     /** v3.0.20：隐藏状态栏时是否隐藏右侧网络/信号/电量等图标。缺键按 true。 */
     public static volatile boolean statusIconsOn = true;
     /**
@@ -941,6 +949,7 @@ public final class Config {
         boolean sb = enableStatusBar;
         boolean sba = statusBarAlwaysHide;
         boolean scl = statusClockOn, sic = statusIconsOn, snh = statusNotifyHide;
+        boolean kclock = keyguardClockOn;
         boolean edf = eyeDarkFollow;
         boolean ewarm = eyeWarm;
         int ewStr = eyeWarmStrength, ewTone = eyeWarmTone;
@@ -1063,6 +1072,7 @@ public final class Config {
                 case "enable_island_link": isl = "1".equals(v); break;
                 case "enable_lyric_link": lyc = "1".equals(v); break;
                 case "status_clock_on": scl = "1".equals(v); break;
+                case "keyguard_clock": kclock = "1".equals(v); break;
                 case "status_icons_on": sic = "1".equals(v); break;
                 case "status_notify_hide": snh = "1".equals(v); break;
                 case "eye_dark_follow": edf = "1".equals(v); break;
@@ -1127,6 +1137,7 @@ public final class Config {
         navBarAlwaysHide = navAlways;
         ksDotGuard = kdg;
         statusClockOn = scl;
+        keyguardClockOn = kclock;
         statusIconsOn = sic;
         statusNotifyHide = snh;
         eyeDarkFollow = edf;

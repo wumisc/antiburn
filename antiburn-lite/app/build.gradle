@@ -12,8 +12,8 @@ android {
         applicationId "io.github.wumisc.antiburn"
         minSdk 33
         targetSdk 37
-        versionCode 223
-        versionName "3.7.2"
+        versionCode 224
+        versionName "3.7.3"
     }
 
     compileOptions {
