@@ -602,9 +602,14 @@ public final class DouyinHook {
                                 WarmLayer.sync(a, decor);
                                 String cn = a.getClass().getName();
                                 currentActShort = cn.substring(cn.lastIndexOf('.') + 1);
-                                // 悬浮球开关（抖音/红果）：开则创建，关则移除
+                                // v3.7.4：先挂 Context 并立即请求一次配置预取，再判定球开关。
+                                // 旧版这里只 reload 不 attach、也不唤醒沉睡的预取线程：
+                                // 从设置页关掉悬浮球再切回 App，进程里仍是旧值/默认值 true，
+                                // 球会在四个视频 App 里继续显示，最长拖到预取线程 20 秒后醒来。
+                                Config.attach(decor.getContext());
+                                Config.requestFetch();
                                 Config.reload();
-                                if (Config.enableBall) {
+                                if (Config.ballOn()) {
                                     ensureBall();
                                 } else {
                                     removeBall();
@@ -689,7 +694,7 @@ public final class DouyinHook {
                 }
                 // 悬浮球保活：抖音页面内部会动态增删 decor 子视图（翻页/刷新），
                 // 球被移除后随布局变化立即重建，避免悬浮球自动消失
-                if (Config.enableBall) {
+                if (Config.ballOn()) {
                     ensureBall();
                 } else if (ballView != null) {
                     removeBall();
@@ -2928,7 +2933,7 @@ public final class DouyinHook {
             }
         }
         // 悬浮球周期兜底保活（布局变化即时保活之上的最后防线）
-        if (Config.enableBall) {
+        if (Config.ballOn()) {
             ensureBall();
         } else if (ballView != null) {
             removeBall();
@@ -6684,6 +6689,10 @@ public final class DouyinHook {
 
     private static void ensureBall() {
         try {
+            // v3.7.4：最后一道闸。配置未载入或开关关掉时任何调用路径都不允许把球建出来。
+            if (!Config.ballOn()) {
+                return;
+            }
             View decor = currentDecor;
             if (decor == null || !(decor instanceof ViewGroup)) {
                 // v3.5.5：onResume 已过但 decor 还空，说明钩子装得太晚 / 页面没热起来。

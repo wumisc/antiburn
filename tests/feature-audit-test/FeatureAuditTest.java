@@ -2067,8 +2067,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 224
-                    && "3.7.3".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 225
+                    && "3.7.4".equals(nm.group(1));
             check(ok, "T-42b 版本锚点恰为 205 / 3.6.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
@@ -2145,8 +2145,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 224
-                    && "3.7.3".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 225
+                    && "3.7.4".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2184,8 +2184,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 224
-                    && "3.7.3".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 225
+                    && "3.7.4".equals(nm.group(1));
             check(ok, "T-44c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2227,8 +2227,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 224
-                    && "3.7.3".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 225
+                    && "3.7.4".equals(nm.group(1));
             check(ok, "T-45c 版本号恰为 205 / 3.6.6（发布锚点）", "");
         }
 
@@ -2304,8 +2304,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 224
-                    && "3.7.3".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 225
+                    && "3.7.4".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2349,8 +2349,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 224
-                    && "3.7.3".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 225
+                    && "3.7.4".equals(nm.group(1));
             check(ok, "T-47c 版本号恰为 205 / 3.6.6（v3.0.13 发布锚点）", "");
         }
 
@@ -2618,7 +2618,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 224 && "3.7.3".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 225 && "3.7.4".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3543,7 +3543,8 @@ public class FeatureAuditTest {
                     // v3.6.20 授权改动：视频画面触摸经 TouchSignal 广播联动系统栏 + 点球隐广播重置。
                     // v3.6.21 授权改动：播放页截图漏遮语义/几何补遮（全屏观看/去汽水听/弹/展开/AI图标/输入条/搜索/进度条），归一化基线重锁。
                     // v3.7.1 授权改动：播放页漏遮补全 + 独立 Window 扫描 + 限域收紧（弹/合集/圆点/小图标/进度条/红果展开箭头），归一化基线重锁。
-                    check("e8fcd1269dd7c66a3cdb4cb67f1f7057fd4e59e97718c31cbf5f03178ff81bee".equals(dyNormHash)
+                    // v3.7.4 授权改动：onResume 先 attach + requestFetch 立即刷新配置；悬浮球开关判定改 Config.ballOn()（配置未载入时 fail-closed），归一化基线重锁。
+                    check("e5b6577913fc788bf7c4e1183982ee419113421eed6920b645989116e7aff22c".equals(dyNormHash)
                             && count(dyNorm, Pattern.quote("key.equals(lastHookSig)")) == 1
                             && count(dyNorm, Pattern.quote("lastHookSig = key;")) == 1
                             && fetchLines == 11
@@ -3737,7 +3738,7 @@ public class FeatureAuditTest {
                     // v3.5.9 授权改动：Config 新增 eye_dark_follow（深色跟随开关）+ 解析分支，基线重锁
                     // v3.6.20 授权改动：Controller 触摸唤醒宽限/广播接收；Config 新增 touch_bars，基线重锁
                     {"Controller.java", "c197d980c6d378ebf76cf9167b685cd93ef96ff4220468309fd2b1bce49a1474"},
-                    {"Config.java", "e803d9c3918945f8780882693dfc1d06f8d83972fbc4c79b7c5869154daee3ad"},
+                    {"Config.java", "899ce42e09624dc7b3d1bbde5d1cc65534560d17ebe9f23a35e0c12eb1fb65f3"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3909,7 +3910,7 @@ public class FeatureAuditTest {
             // G8 · 越界哈希零改（G8a 冻结 8 文件）+ 授权/无障碍文件基线（实测值，待主理人复核锁定）
             String[][] p1Frozen = {
                     // v3.6.20 授权改动：新增 touch_bars（触摸唤醒联动系统栏），基线重锁
-                    {"Config.java",      "e803d9c3918945f8780882693dfc1d06f8d83972fbc4c79b7c5869154daee3ad"},
+                    {"Config.java",      "899ce42e09624dc7b3d1bbde5d1cc65534560d17ebe9f23a35e0c12eb1fb65f3"},
                     // v3.0.16 授权改动：enable_app_overlay 默认 1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -4023,8 +4024,8 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 224
-                    && "3.7.3".equals(nm313.group(1));
+                    && Integer.parseInt(cm313.group(1)) == 225
+                    && "3.7.4".equals(nm313.group(1));
             check(ver313, "T-55-A5 版本锚点 205 / 3.6.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
@@ -6778,6 +6779,27 @@ public class FeatureAuditTest {
                             && act145.contains("putB(\"keyguard_clock\"")
                             && act145.contains("锁屏时钟防烧屏"),
                     "T-145-A3 新增 keyguard_clock 配置键（默认开），状态栏细节页可开关且读写落盘完整", "");
+        }
+
+        // ---------- T-146 v3.7.4 悬浮球关闭后仍显示（ColorOS 配置刷新） ----------
+        System.out.println();
+        System.out.println("== T-146 v3.7.4 悬浮球开关关闭即时生效 ==");
+        {
+            String cfg146 = read(dir.resolve("Config.java"));
+            String dy146 = read(dir.resolve("DouyinHook.java"));
+            check(cfg146.contains("public static volatile boolean loaded = false;")
+                            && cfg146.contains("public static boolean ballOn()")
+                            && cfg146.contains("return loaded && enableBall;")
+                            && cfg146.contains("loaded = true;"),
+                    "T-146-A1 配置未载入时悬浮球 fail-closed，读到配置后才按开关决定", "");
+            check(cfg146.contains("public static void requestFetch()")
+                            && cfg146.contains("fetchPending = true;")
+                            && cfg146.contains("if (!fetcherStop && !fetchPending)"),
+                    "T-146-A2 预取线程支持即时唤醒，fetch 过程中到达的请求不会丢失", "");
+            check(dy146.contains("Config.attach(decor.getContext());\n                                Config.requestFetch();\n                                Config.reload();")
+                            && dy146.contains("if (Config.ballOn()) {\n                                    ensureBall();")
+                            && dy146.contains("if (!Config.ballOn()) {\n                return;"),
+                    "T-146-A3 视频 App onResume 立即刷新配置，关闭开关后不再重建悬浮球", "");
         }
 
         System.out.println();

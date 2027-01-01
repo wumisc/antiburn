@@ -333,6 +333,15 @@ public final class Config {
     private static volatile long lastDirectTry = 0L;
     /** 上次打印「拒绝过期配置」的时间，避免每 2 秒刷一条 */
     private static volatile long lastRejectLog;
+    /**
+     * v3.7.4：是否至少成功解析过一份配置。
+     *
+     * <p>Hook 进程刚启动、配置还没拿到时，所有字段都停在默认值（enableBall=true）。
+     * 若此时就按默认值造球，用户明明关了开关，冷启动 / 切回视频 App 仍会先看到
+     * 悬浮球，直到预取线程下一轮（最长 20 秒）拿到新配置才消失。ballOn() 用它做
+     * fail-closed 闸门：只有真正读到配置且 enable_ball=1 才允许创建悬浮球。</p>
+     */
+    public static volatile boolean loaded = false;
     /** 当前生效配置来自哪个通道：provider / cache / conf */
     public static volatile String lastSource = "-";
     public static volatile long lastRev = 0L;
@@ -360,6 +369,10 @@ public final class Config {
         }
         Context a = ctx.getApplicationContext();
         hostContext = (a != null) ? a : ctx;
+        // v3.7.4：首次拿到宿主 Context 后立刻唤醒预取线程。旧版第一次 fetch
+        // 往往发生在 Application 还没挂好时（no-context），随后线程睡 20 秒，
+        // 期间 Hook 进程一直拿着默认值跑——开关关了球还在就是这么来的。
+        requestFetch();
     }
 
     /**
@@ -442,6 +455,30 @@ public final class Config {
     private static final Object fetchLock = new Object();
     /** 热重载退役：旧一代的预取线程必须退出，否则它会一直用旧类加载器读配置、写文件。 */
     private static volatile boolean fetcherStop = false;
+    /** v3.7.4：跨进程通知「用户刚改了配置」，立即唤醒预取线程，不等 20 秒稳定档。 */
+    private static volatile boolean fetchPending = false;
+
+    /**
+     * 悬浮球是否应当存在：配置已成功载入，且用户开关为开。
+     * 配置未载入时按「关」处理，避免默认值 true 在四个视频 App 里凭空造球。
+     */
+    public static boolean ballOn() {
+        return loaded && enableBall;
+    }
+
+    /**
+     * 立即请求一次配置预取（异步）：Activity.onResume / 首次 attach 时调用。
+     * 与 fetchLock 同步设置 pending，保证「正在 fetchRemote 时到达的请求」不会丢。
+     */
+    public static void requestFetch() {
+        synchronized (fetchLock) {
+            fetchPending = true;
+            try {
+                fetchLock.notifyAll();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
 
     static void stopForReload() {
         fetcherStop = true;
@@ -465,16 +502,20 @@ public final class Config {
             fetcherStarted = true;
             Thread t = new Thread(() -> {
                 while (!fetcherStop) {
-                    long wait = 60000L;
+                    fetchPending = false;
                     try {
                         fetchRemote();
                     } catch (Throwable ignored) {
                     }
                     // 间隔在每轮结束后重算：灭屏 / 刚改动 / 稳定三种状态随时切换。
-                    wait = fetchInterval();
+                    long wait = fetchInterval();
                     try {
                         synchronized (fetchLock) {
-                            fetchLock.wait(wait);
+                            // v3.7.4：fetchRemote 执行期间如果来了 requestFetch，
+                            // 这里直接进入下一轮补取，绝不把这次唤醒吞掉再睡 20 秒。
+                            if (!fetcherStop && !fetchPending) {
+                                fetchLock.wait(wait);
+                            }
                         }
                     } catch (InterruptedException ie) {
                         try {
@@ -1195,6 +1236,7 @@ public final class Config {
         enablePoem = poem;
         enableBall = ball;
         enableBallAutoHide = ballAh;
+        loaded = true;
         enableIcon = ic;
         enableStatusBar = sb;
         statusBarAlwaysHide = sba;
