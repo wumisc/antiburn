@@ -93,7 +93,14 @@ final class SelfReload {
         try {
             android.os.Bundle req = new android.os.Bundle();
             req.putString(ConfigProvider.KEY_TOKEN, ConfigProvider.TOKEN);
-            android.os.Bundle b = ctx.getContentResolver().call(
+            // v3.7.5：必须走模块包身份的 resolver。宿主自己的 resolver 在 ColorOS / 红果
+            // 多进程上解析不到我们的 authority，会抛 Unknown authority，导致代际时间永远
+            // 读不到、框架热重载协调失效（真机日志 id 248 里反复出现）。
+            android.content.ContentResolver cr = ConfigProvider.resolverFor(ctx);
+            if (cr == null) {
+                return null;
+            }
+            android.os.Bundle b = cr.call(
                     android.net.Uri.parse("content://" + ConfigProvider.AUTHORITY),
                     ConfigProvider.METHOD_GET_GEN, null, req);
             if (b == null) {
@@ -137,7 +144,11 @@ final class SelfReload {
             android.os.Bundle req = new android.os.Bundle();
             req.putString(ConfigProvider.KEY_TOKEN, ConfigProvider.TOKEN);
             req.putLong(ConfigProvider.KEY_CONF, apkTime);
-            ctx.getContentResolver().call(
+            android.content.ContentResolver cr = ConfigProvider.resolverFor(ctx);
+            if (cr == null) {
+                return;
+            }
+            cr.call(
                     android.net.Uri.parse("content://" + ConfigProvider.AUTHORITY),
                     ConfigProvider.METHOD_PUT_SELF, null, req);
         } catch (Throwable ignored) {
@@ -148,7 +159,11 @@ final class SelfReload {
         try {
             android.os.Bundle req = new android.os.Bundle();
             req.putString(ConfigProvider.KEY_TOKEN, ConfigProvider.TOKEN);
-            ctx.getContentResolver().call(
+            android.content.ContentResolver cr = ConfigProvider.resolverFor(ctx);
+            if (cr == null) {
+                return;
+            }
+            cr.call(
                     android.net.Uri.parse("content://" + ConfigProvider.AUTHORITY), method, null, req);
         } catch (Throwable ignored) {
         }
@@ -183,6 +198,18 @@ final class SelfReload {
         }
         long apkTime = pi.lastUpdateTime;
         String apk = pi.applicationInfo.sourceDir;
+        // v3.7.5：arm() 若早于 Application 可用来调用会拿不到 Context 而静默返回，
+        // genApkTime 永远停在 0 —— 之后每轮 check 都把「当前已安装的同一版 APK」
+        // 当成新版本来自换，6 次失败后放弃，SystemUI 每次重启又来一遍。真机日志
+        // id 248 里几十条 SELFLOAD giveup 全是这么来的（每轮还白拷 4MB APK）。
+        // 首次拿到 Context 时按「当前安装包」补齐代际基线，不做无意义的自换。
+        if (genApkTime <= 0L) {
+            genApkTime = apkTime;
+            genApkPath = apk;
+            XposedInit.diagForce("SELFLOAD baseline apk_t=" + apkTime
+                    + "（启动时未取得 Context，按当前安装包登记，不触发自换）");
+            return;
+        }
         if (abandonedApkTime > 0L && apkTime == abandonedApkTime) {
             return; // 这一版已判定装不上，等下一次装包（lastUpdateTime 变化）再试
         }
@@ -207,7 +234,9 @@ final class SelfReload {
             nextTryAt = 0L;
             abandonedApkTime = 0L;
         } catch (Throwable t) {
-            failStreak++;
+            boolean deterministic = t instanceof ClassNotFoundException
+                    || t.getCause() instanceof ClassNotFoundException;
+            failStreak = deterministic ? MAX_FAILS : (failStreak + 1);
             nextTryAt = now + backoffMs(failStreak);
             // 只把第一次失败与放弃那次强制记进公开日志；中间的重试降为普通行，
             // 避免一条刷屏把 12 万字符的诊断预算吃光。
@@ -217,7 +246,9 @@ final class SelfReload {
             if (failStreak >= MAX_FAILS) {
                 abandonedApkTime = apkTime;
                 XposedInit.diagForce(msg + " give-up apk_t=" + apkTime
-                        + "（这一版不再自换代码，等下次装包）");
+                        + (deterministic
+                        ? "（APK dex 无法载入：确定性失败，不再重试/拷贝）"
+                        : "（这一版不再自换代码，等下次装包）"));
             } else if (failStreak == 1) {
                 XposedInit.diagForce(msg + " retry=" + (backoffMs(failStreak) / 1000) + "s");
             } else {
@@ -394,7 +425,12 @@ final class SelfReload {
         try {
             android.os.Bundle req = new android.os.Bundle();
             req.putString(ConfigProvider.KEY_TOKEN, ConfigProvider.TOKEN);
-            android.os.Bundle b = ctx.getContentResolver().call(
+            android.content.ContentResolver cr = ConfigProvider.resolverFor(ctx);
+            if (cr == null) {
+                XposedInit.diagForce("SELFLOAD stage-no-resolver");
+                return null;
+            }
+            android.os.Bundle b = cr.call(
                     android.net.Uri.parse("content://" + ConfigProvider.AUTHORITY),
                     ConfigProvider.METHOD_GET_APK, null, req);
             if (b == null) {

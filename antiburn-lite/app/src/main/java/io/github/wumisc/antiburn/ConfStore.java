@@ -1,6 +1,7 @@
 package io.github.wumisc.antiburn;
 
 import android.content.Context;
+import android.net.Uri;
 import android.util.Base64;
 
 import java.io.ByteArrayOutputStream;
@@ -287,6 +288,24 @@ public final class ConfStore {
         }
     }
 
+    /**
+     * v3.7.5：镜像每次落盘成功都通知一次 provider URI。
+     * 被 hook 的 SystemUI / 四个视频 App 注册了 ContentObserver，收到通知立即
+     * 唤醒配置预取，不再等稳定档 20 秒轮询：用户关了总开关/悬浮球，切回 App 前
+     * 新配置就已经在路上了。只在模块 App 进程（appCtx != null）触发。
+     */
+    private static void notifyConfigChanged() {
+        Context c = appCtx;
+        if (c == null) {
+            return;
+        }
+        try {
+            c.getContentResolver().notifyChange(
+                    Uri.parse("content://" + ConfigProvider.AUTHORITY + "/conf"), null);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static boolean writeMirror(String content) {
         File tmp = mirrorTmpFile();
         File dst = mirrorFile();
@@ -300,12 +319,17 @@ public final class ConfStore {
                 fo.getFD().sync();
             }
             if (tmp.renameTo(dst)) {
+                notifyConfigChanged();
                 return true;
             }
             // 极少数文件系统 rename 覆盖失败：删除后重试
             //noinspection ResultOfMethodCallIgnored
             dst.delete();
-            return tmp.renameTo(dst);
+            boolean ok = tmp.renameTo(dst);
+            if (ok) {
+                notifyConfigChanged();
+            }
+            return ok;
         } catch (Throwable t) {
             return false;
         }

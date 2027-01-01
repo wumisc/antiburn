@@ -1,6 +1,10 @@
 package io.github.wumisc.antiburn;
 
+import android.content.ContentResolver;
 import android.content.Context;
+import android.database.ContentObserver;
+import android.os.Handler;
+import android.os.Looper;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -375,6 +379,55 @@ public final class Config {
         requestFetch();
     }
 
+    /** v3.7.5：监听模块 App 的配置写入通知，跨进程即时刷新（替代 20 秒盲等轮询）。 */
+    private static volatile ContentObserver confObserver;
+    private static volatile ContentResolver confObserverResolver;
+
+    private static void registerConfigObserver() {
+        if (confObserver != null) {
+            return;
+        }
+        try {
+            Context host = hostContext;
+            if (host == null) {
+                return;
+            }
+            ContentResolver cr = ConfigProvider.resolverFor(host);
+            if (cr == null) {
+                return;
+            }
+            ContentObserver o = new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    requestFetch();
+                }
+
+                @Override
+                public void onChange(boolean selfChange, Uri uri) {
+                    requestFetch();
+                }
+            };
+            cr.registerContentObserver(
+                    Uri.parse("content://" + ConfigProvider.AUTHORITY + "/conf"), false, o);
+            confObserver = o;
+            confObserverResolver = cr;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void unregisterConfigObserver() {
+        ContentObserver o = confObserver;
+        ContentResolver cr = confObserverResolver;
+        confObserver = null;
+        confObserverResolver = null;
+        if (o != null && cr != null) {
+            try {
+                cr.unregisterContentObserver(o);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     /**
      * 配置快照文件放在 SystemUI 自己的数据目录里。
      *
@@ -482,6 +535,7 @@ public final class Config {
 
     static void stopForReload() {
         fetcherStop = true;
+        unregisterConfigObserver();
         synchronized (fetchLock) {
             try {
                 fetchLock.notifyAll();
@@ -502,6 +556,9 @@ public final class Config {
             fetcherStarted = true;
             Thread t = new Thread(() -> {
                 while (!fetcherStop) {
+                    // v3.7.5：在预取线程注册 ContentObserver（避免主线程 createPackageContext）。
+                    // 宿主 App 每次写配置都会 notifyChange，收到即 requestFetch，瞬间刷新。
+                    registerConfigObserver();
                     fetchPending = false;
                     try {
                         fetchRemote();
